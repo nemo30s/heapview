@@ -1,0 +1,1 @@
+{ "version": 1, "events": [{ "kind": "alloc", "file": "/home/ci/a.hpp", "line": 1, "data": {} }] }

@@ -14,7 +14,8 @@
     "test": "pnpm --recursive --if-present run test",
     "lint": "biome ci .",
     "format": "biome check --write .",
-    "typecheck": "pnpm --recursive --if-present run typecheck"
+    "typecheck": "pnpm --recursive --if-present run typecheck",
+    "generate": "pnpm --recursive --if-present run generate"
   },
   "devDependencies": {
     "@biomejs/biome": "2.6.10",

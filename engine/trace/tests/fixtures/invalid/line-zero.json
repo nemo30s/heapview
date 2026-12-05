@@ -1,0 +1,1 @@
+{ "version": 1, "events": [{ "kind": "alloc", "file": "a.hpp", "line": 0, "data": {} }] }
