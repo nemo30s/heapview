@@ -15,8 +15,8 @@ and its scenes are the screenshot tests.
 
 | Shape                    | Function  | What it draws                                                                                                                                             |
 | ------------------------ | --------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Contiguous memory        | `cellRow` | Square cells touching in one row, the index underneath. `spare` cells are dashed, `padding` cells hatched                                                 |
-| A heap allocation        | `node`    | A rounded box of named fields, one per row. A null pointer field shows ⌀                                                                                  |
+| Contiguous memory        | `cellRow` | Square cells touching in one row, the index underneath, or above when arrows leave the cells downward. `spare` cells are dashed, `padding` cells hatched  |
+| A heap allocation        | `node`    | A rounded box of named fields, one per row, or of bare slots when no field has a name. A null pointer field shows ⌀                                       |
 | A pointer                | `pointer` | A straight arrow from a field's slot to the edge of its target, never into its middle                                                                     |
 | A variable or iterator   | `carets`  | A small labelled caret above the cell, or below its index. Carets on the same cell stack outward                                                          |
 | Stack, heap or invariant | `region`  | `frame`: an outlined area with its label inside the top, or the bottom when arrows arrive from above. `shade`: a filled band behind the invariant's cells |
@@ -27,7 +27,8 @@ Rules the layouts enforce:
   unique within a row, and components key their SVG elements by it, so an element keeps its box from
   one step to the next and only moves when the data moved.
 - **Touching means contiguous.** All cells in a row share one width, so they touch exactly. The width
-  grows past a square only when a value would not fit.
+  grows past a square only when a value would not fit, or to line up with shapes hanging under the
+  cells, such as a hash table's chains.
 - **Separate means separate.** Nodes never touch; keep at least `metrics.nodeGap` between them.
 - **Labels sit next to what they name.** Indices under cells, field names inside nodes, caret names on
   the caret, region names on the region. There is no legend except the colour key.

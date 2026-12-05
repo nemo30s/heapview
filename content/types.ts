@@ -7,6 +7,25 @@ export interface View {
   readonly label: string;
 }
 
+/** A running count shown next to the visual as you step (blueprint, rule 7). */
+export interface Counter {
+  readonly name: string;
+  readonly value: number;
+  /** Unit after the value, such as "B" for bytes. */
+  readonly unit?: string;
+}
+
+/**
+ * The Cost view: what each operation of the run has cost so far, one row per operation and one
+ * column per kind of work, counting only events up to the current step.
+ */
+export interface CostTable {
+  readonly columns: readonly string[];
+  readonly rows: readonly { readonly operation: string; readonly counts: readonly number[] }[];
+  /** The row the current step belongs to, if any. */
+  readonly current: number | undefined;
+}
+
 /**
  * What a topic's visual.ts exports: how to run its example and how to draw and caption each step
  * of the trace. The page owns the player; the topic only maps events to pictures and words.
@@ -30,4 +49,8 @@ export interface TopicVisual {
   scene(view: string, events: readonly TraceEvent[], step: number): Scene;
   /** What the picture shows, for screen readers. */
   title(view: string, input: string): string;
+  /** Running counts after `step` events, shown under every view. */
+  counters?(events: readonly TraceEvent[], step: number): readonly Counter[];
+  /** The Cost view's table after `step` events, for a topic with a view whose id is `cost`. */
+  cost?(events: readonly TraceEvent[], step: number): CostTable;
 }

@@ -75,6 +75,26 @@ describe("cellRow", () => {
     expect(wide.bounds.height).toBe(metrics.cell);
   });
 
+  it("can put the indices above, leaving the edge under the cells clear for arrows", () => {
+    const above = cellRow(
+      [
+        { key: "a", value: "1" },
+        { key: "b", kind: "spare" },
+      ],
+      { y: 10, indexAt: "above" },
+    );
+    const [a] = above.cells;
+    expect(a?.rect.y).toBe(10 + metrics.indexHeight);
+    expect(a?.index?.at.y).toBeLessThan(a?.rect.y ?? 0);
+    expect(a?.value?.at.y).toBe((a?.rect.y ?? 0) + metrics.cell / 2);
+    expect(above.bounds).toEqual(cellRow([{ key: "a" }, { key: "b" }], { y: 10 }).bounds);
+  });
+
+  it("widens every cell to a given width, never below the square", () => {
+    expect(cellRow([{ key: "a" }], { width: 60 }).cells[0]?.rect.width).toBe(60);
+    expect(cellRow([{ key: "a" }], { width: 10 }).cells[0]?.rect.width).toBe(metrics.cell);
+  });
+
   it("is deterministic and rejects duplicate keys", () => {
     const spec = [{ key: "x", value: "7" }];
     expect(cellRow(spec)).toEqual(cellRow(spec));
@@ -102,6 +122,12 @@ describe("node", () => {
     }
     expect(n.role).toBe("active");
     expect(n.fields[1]?.role).toBe("changed");
+  });
+
+  it("drops the name column when no field has a name", () => {
+    const bare = node("k", [{ name: "", value: "42" }], { x: 5 });
+    expect(bare.fields[0]?.slot.x).toBe(5 + metrics.textPadding);
+    expect(bare.rect.width).toBe(2 * metrics.textPadding + metrics.cell);
   });
 
   it("shows null as ⌀ and keeps a pointer's target", () => {

@@ -32,7 +32,8 @@ export const nullLabel = "⌀";
 
 /**
  * A separate heap allocation: a rounded box of named fields, one per row, names on the left and
- * value slots on the right. Callers keep nodes `metrics.nodeGap` apart so boxes never touch.
+ * value slots on the right. When no field has a name, as for a key in a Concept view, the box holds
+ * the slots alone. Callers keep nodes `metrics.nodeGap` apart so boxes never touch.
  */
 export function node(
   key: string,
@@ -47,7 +48,7 @@ export function node(
     metrics.cell,
     Math.ceil(Math.max(0, ...fields.map((f) => textWidth(text(f.value)))) + 2 * pad),
   );
-  const slotX = x + pad + nameWidth + pad;
+  const slotX = nameWidth === 0 ? x + pad : x + pad + nameWidth + pad;
   const boxes = fields.map((f, i): FieldBox => {
     const slot = {
       x: slotX,
