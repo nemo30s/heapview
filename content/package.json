@@ -1,0 +1,23 @@
+{
+  "name": "@heapview/content",
+  "private": true,
+  "description": "Topics: metadata, prose, instrumented C++ and the visual that draws each trace.",
+  "type": "module",
+  "exports": {
+    "./types": "./types.ts",
+    "./*/visual": "./*/visual.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit -p .",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@heapview/render": "workspace:*",
+    "@heapview/trace": "workspace:*"
+  },
+  "devDependencies": {
+    "@types/node": "26.6.11",
+    "typescript": "7.0.2",
+    "vitest": "5.1.2"
+  }
+}
