@@ -7,6 +7,7 @@
   color-scheme: light dark;
 
   --bg: light-dark(#f5f0e6, #15120e);
+  --surface: light-dark(#fbf8f1, #1d1914);
   --sunk: light-dark(#ede6d8, #241f19);
   --ink: light-dark(#1e1b16, #efe8da);
   --ink-2: light-dark(#5a5347, #b4aa98);
@@ -205,6 +206,7 @@ th {
 
 .sections a {
   color: var(--ink-2);
+  white-space: nowrap;
   text-decoration: none;
 }
 
@@ -219,6 +221,7 @@ th {
 }
 
 .icon-button {
+  flex: none;
   display: grid;
   place-items: center;
   width: 36px;
@@ -243,7 +246,7 @@ th {
   stroke-linecap: round;
 }
 
-.theme-toggle {
+.site-header .search {
   margin-left: auto;
 }
 
@@ -293,6 +296,17 @@ th {
   content: var(--separator, "/");
   margin-right: 0.5rem;
   color: var(--ink-3);
+}
+
+/* Topic cards on the home and section pages; the measure for prose does not apply. */
+.topic-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+  gap: 20px;
+  max-width: none;
+  margin: 16px 0 0;
+  padding: 0;
+  list-style: none;
 }
 
 .placeholder {

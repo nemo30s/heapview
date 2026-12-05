@@ -1,5 +1,6 @@
 ---
 import { Font } from "astro:assets";
+import Search from "../components/Search.svelte";
 import "../styles/global.css";
 import { groupByCategory, loadTopics } from "../lib/content";
 import { assetPath, repoUrl, withBase } from "../lib/links";
@@ -7,9 +8,11 @@ import { assetPath, repoUrl, withBase } from "../lib/links";
 interface Props {
   title: string;
   description: string;
+  /** Whether search indexes this page; only topic pages are results. */
+  indexed?: boolean;
 }
 
-const { title, description } = Astro.props;
+const { title, description, indexed = false } = Astro.props;
 const base = import.meta.env.BASE_URL;
 const home = withBase(base, "");
 const path = Astro.url.pathname;
@@ -72,6 +75,7 @@ const sections = groupByCategory(await loadTopics()).map(({ category }) => {
             }
           </ul>
         </nav>
+        <div class="search"><Search client:load base={base} /></div>
         <button class="icon-button theme-toggle" type="button" aria-label="Dark theme" aria-pressed="false">
           <svg class="moon" width="17" height="17" viewBox="0 0 24 24" aria-hidden="true">
             <path d="M12 3a9 9 0 1 0 9 9 7 7 0 0 1-9-9z"></path>
@@ -83,7 +87,7 @@ const sections = groupByCategory(await loadTopics()).map(({ category }) => {
         </button>
       </div>
     </header>
-    <main id="content" class="wrap">
+    <main id="content" class="wrap" data-pagefind-body={indexed ? "" : undefined}>
       <slot />
     </main>
     <footer class="site-footer">
