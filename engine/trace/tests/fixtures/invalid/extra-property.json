@@ -1,4 +1,4 @@
 {
   "version": 1,
-  "events": [{ "kind": "alloc", "file": "a.hpp", "line": 1, "data": {}, "column": 3 }]
+  "events": [{ "kind": "call", "file": "a.hpp", "line": 1, "data": {}, "column": 3 }]
 }

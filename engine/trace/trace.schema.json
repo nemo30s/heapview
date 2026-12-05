@@ -52,7 +52,40 @@
             "$ref": "#/$defs/value"
           }
         }
-      }
+      },
+      "allOf": [
+        {
+          "description": "alloc and free name the heap block and its size in bytes on the reference platform (x86-64, libstdc++ 16), as the model computes it. Added with the vector topic.",
+          "if": {
+            "type": "object",
+            "properties": {
+              "kind": {
+                "enum": ["alloc", "free"]
+              }
+            }
+          },
+          "then": {
+            "type": "object",
+            "properties": {
+              "data": {
+                "type": "object",
+                "required": ["block", "bytes"],
+                "properties": {
+                  "block": {
+                    "description": "Identifies the block within the run, from 1.",
+                    "type": "integer",
+                    "minimum": 1
+                  },
+                  "bytes": {
+                    "type": "integer",
+                    "minimum": 0
+                  }
+                }
+              }
+            }
+          }
+        }
+      ]
     },
     "kind": {
       "title": "TraceEventKind",

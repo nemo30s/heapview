@@ -1,0 +1,4 @@
+{
+  "version": 1,
+  "events": [{ "kind": "free", "file": "a.hpp", "line": 1, "data": { "block": 0, "bytes": 8 } }]
+}

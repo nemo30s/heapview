@@ -28,4 +28,5 @@ if(BUILD_TESTING)
 endif()
 
 add_subdirectory(engine/trace)
+add_subdirectory(content/ds/vector)
 add_subdirectory(engine/wasm)

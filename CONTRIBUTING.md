@@ -34,7 +34,7 @@ The `wasm` preset writes `heapview.mjs` and `heapview.wasm` to `site/public/wasm
 loads at runtime. Without them the site still builds, and the WebAssembly tests are skipped locally;
 CI sets `HV_REQUIRE_WASM=1` so they always run there.
 
-Trace snapshots in `*/tests/snapshots/` are written by the C++ tests and validated against
+Trace snapshots in `engine/trace/tests/snapshots/` and each topic's `tests/snapshots/` are written by the C++ tests and validated against
 `trace.schema.json` by the TypeScript tests. After an intended change to emitted events, rerun the
 tests with `HV_UPDATE_SNAPSHOTS=1` and explain the snapshot diff in the pull request.
 
