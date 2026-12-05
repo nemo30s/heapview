@@ -60,7 +60,8 @@ onMount(() => {
       extensions: [
         EditorState.readOnly.of(true),
         EditorView.editable.of(false),
-        EditorView.contentAttributes.of({ "aria-label": `Source of ${file}` }),
+        // Read-only content is not focusable by default; keyboard readers need it to scroll the pane.
+        EditorView.contentAttributes.of({ "aria-label": `Source of ${file}`, tabindex: "0" }),
         lineNumbers(),
         cpp(),
         syntaxHighlighting(highlight),

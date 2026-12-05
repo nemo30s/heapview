@@ -79,6 +79,29 @@ jobs:
           name: screenshot-diffs
           path: site/.vitest-attachments
 
+  e2e:
+    name: End-to-end and accessibility tests in Chromium
+    needs: wasm
+    runs-on: ubuntu-26.04
+    container: mcr.microsoft.com/playwright:v1.65.2-noble
+    env:
+      HV_REQUIRE_WASM: "1"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: wasm
+          path: site/public/wasm
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter @heapview/site build
+      - run: pnpm --filter @heapview/site test:e2e
+      - if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: e2e-results
+          path: site/test-results
+
   cpp-gcc:
     name: C++ on GCC 16 with sanitizers, clang-format and clang-tidy
     runs-on: ubuntu-26.04
@@ -112,7 +135,7 @@ jobs:
   deploy:
     name: Deploy to GitHub Pages
     if: github.ref == 'refs/heads/main'
-    needs: [web, visual, cpp-gcc, cpp-clang]
+    needs: [web, visual, e2e, cpp-gcc, cpp-clang]
     runs-on: ubuntu-24.04
     permissions:
       pages: write

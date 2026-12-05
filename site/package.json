@@ -8,7 +8,8 @@
     "preview": "astro preview",
     "typecheck": "astro check && svelte-check --fail-on-warnings",
     "test": "vitest run --project unit",
-    "test:visual": "vitest run --project browser"
+    "test:visual": "vitest run --project browser",
+    "test:e2e": "playwright test"
   },
   "dependencies": {
     "@astrojs/svelte": "9.1.6",
@@ -25,6 +26,8 @@
   },
   "devDependencies": {
     "@astrojs/check": "0.9.12",
+    "@axe-core/playwright": "4.14.1",
+    "@playwright/test": "1.65.2",
     "@sveltejs/vite-plugin-svelte": "7.3.3",
     "@types/node": "26.6.11",
     "@vitest/browser-playwright": "5.1.2",
