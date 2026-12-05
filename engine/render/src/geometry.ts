@@ -20,22 +20,28 @@ export interface Label {
   readonly text: string;
   readonly at: Point;
   readonly anchor: "start" | "middle" | "end";
-  readonly size: "value" | "small";
+  /** `value` and `small` are monospace; `note` is an italic margin note in the display face. */
+  readonly size: "value" | "small" | "note";
 }
 
 /**
  * Sizes shared by every primitive, in SVG user units (1 unit = 1 CSS pixel at 100 % zoom).
  * Layout cannot measure text, so it assumes a monospace font advancing 0.6 em per character,
- * which holds for the common monospace system fonts closely enough for padding to absorb.
+ * which holds for the common monospace system fonts closely enough for padding to absorb. Notes
+ * are set in a proportional italic, estimated at 0.45 em per character; they sit in open space,
+ * so the estimate only sizes the picture's bounds.
  */
 export const metrics = {
   cell: 36,
   fontSize: 14,
   smallFontSize: 12,
+  noteFontSize: 16,
   charWidth: 0.6,
+  noteCharWidth: 0.45,
   textPadding: 6,
   indexHeight: 18,
-  radius: 6,
+  radius: 7,
+  shadowOffset: 3,
   nodeGap: 8,
   caretWidth: 10,
   caretHeight: 7,
@@ -50,8 +56,16 @@ export const metrics = {
 
 /** Width of `text` in user units at the given label size. */
 export function textWidth(text: string, size: Label["size"] = "value"): number {
+  if (size === "note") return [...text].length * metrics.noteFontSize * metrics.noteCharWidth;
   const font = size === "value" ? metrics.fontSize : metrics.smallFontSize;
   return [...text].length * font * metrics.charWidth;
+}
+
+/** Font size of a label, in user units. */
+export function fontSize(size: Label["size"]): number {
+  return { value: metrics.fontSize, small: metrics.smallFontSize, note: metrics.noteFontSize }[
+    size
+  ];
 }
 
 /** The centre of a rectangle. */

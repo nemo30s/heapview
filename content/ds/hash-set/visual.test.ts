@@ -222,7 +222,7 @@ describe("hash set views", () => {
 
   it("aims a bucket at the node before its first key, or at _M_before_begin", () => {
     const scene = memoryScene(events, events.length);
-    const tip = (key: string) => scene.pointers?.find((p) => p.key === key)?.head[0];
+    const tip = (key: string) => scene.pointers?.find((p) => p.key === key)?.to;
     const rect = (key: string) => scene.nodes?.find((n) => n.key === key)?.rect;
     const on = (
       p: { x: number; y: number } | undefined,

@@ -69,11 +69,24 @@ export function roleCss(role: Role): {
 }
 
 /**
+ * The printed shadow under a separate allocation: the role's outline at 40 % on the paper, or the
+ * plain line colour for a neutral one, so a shadow repeats the state rather than adding a colour.
+ */
+export function shadowCss(role: Role): string {
+  if (role === "neutral") return "light-dark(#cfc4ae, #423a2f)";
+  const { light, dark } = palette[role];
+  const fade = (c: string) => `color-mix(in srgb, ${c} 40%, transparent)`;
+  return `light-dark(${fade(light.stroke)}, ${fade(dark.stroke)})`;
+}
+
+/**
  * Greys for everything that is not a state: names, indices, region outlines and invariant
- * shading. They match --ink, --ink-2 and --sunk in site/src/styles/global.css.
+ * shading. They match --ink, --ink-2, --sunk and --line in site/src/styles/global.css.
  */
 export const ink = {
   text: "light-dark(#1e1b16, #efe8da)",
   muted: "light-dark(#5a5347, #b4aa98)",
   shade: "light-dark(#ede6d8, #241f19)",
+  /** The dot grid behind every picture. */
+  grid: "light-dark(#e2d9c8, #2e2820)",
 } as const;

@@ -122,7 +122,7 @@ describe("vector scenes", () => {
     ]);
     const row = linked.rows?.[0];
     const width = row?.cells[0]?.rect.width ?? 0;
-    const tips = linked.pointers?.map((p) => p.head[0].x - (row?.bounds.x ?? 0));
+    const tips = linked.pointers?.map((p) => p.to.x - (row?.bounds.x ?? 0));
     expect(tips).toEqual([0, 3 * width, 4 * width]);
   });
 

@@ -1,5 +1,15 @@
 <script lang="ts">
-import { center, ink, metrics, roleCss, type Scene, sceneBounds, viewBox } from "@heapview/render";
+import {
+  center,
+  ink,
+  metrics,
+  pointerPath,
+  roleCss,
+  type Scene,
+  sceneBounds,
+  shadowCss,
+  viewBox,
+} from "@heapview/render";
 import Text from "./Text.svelte";
 
 interface Props {
@@ -24,6 +34,7 @@ const margin = 4;
   viewBox={viewBox([bounds], margin)}
   width={bounds.width + 2 * margin}
   height={bounds.height + 2 * margin}
+  style:background="radial-gradient(circle, {ink.grid} 1.1px, transparent 1.4px) 0 0 / 24px 24px"
 >
   <title id="{id}-title">{title}</title>
   <defs>
@@ -67,6 +78,14 @@ const margin = 4;
     {@const css = roleCss(n.role)}
     <g class="moves" style:transform="translate({n.rect.x}px, {n.rect.y}px)">
       <rect
+        x={metrics.shadowOffset}
+        y={metrics.shadowOffset}
+        width={n.rect.width}
+        height={n.rect.height}
+        rx={metrics.radius}
+        style:fill={shadowCss(n.role)}
+      />
+      <rect
         width={n.rect.width}
         height={n.rect.height}
         rx={metrics.radius}
@@ -98,14 +117,20 @@ const margin = 4;
   {#each scene.pointers ?? [] as p (p.key)}
     {@const css = roleCss(p.role)}
     {@const color = p.role === "neutral" ? ink.text : css.stroke}
-    <line x1={p.from.x} y1={p.from.y} x2={p.to.x} y2={p.to.y} style:stroke={color} stroke-width={css.strokeWidth + 0.5} />
-    <polygon points={p.head.map((q) => `${q.x},${q.y}`).join(" ")} style:fill={color} />
+    <g class="pen" style:stroke={color} stroke-width={css.strokeWidth + 0.5}>
+      <path d={pointerPath(p)} />
+      <polyline points={p.head.map((q) => `${q.x},${q.y}`).join(" ")} />
+    </g>
   {/each}
 
   {#each scene.carets ?? [] as c (c.key)}
     {@const css = roleCss(c.role)}
     <polygon points={c.head.map((q) => `${q.x},${q.y}`).join(" ")} style:fill={c.role === "neutral" ? ink.text : css.stroke} />
     <Text label={c.label} fill={ink.text} />
+  {/each}
+
+  {#each scene.notes ?? [] as note, i (i)}
+    <Text label={note} />
   {/each}
 </svg>
 
@@ -119,6 +144,12 @@ const margin = 4;
 
   .moves {
     transition: transform 200ms ease-out;
+  }
+
+  .pen {
+    fill: none;
+    stroke-linecap: round;
+    stroke-linejoin: round;
   }
 
   @media (prefers-reduced-motion: reduce) {

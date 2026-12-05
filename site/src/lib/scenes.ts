@@ -77,12 +77,22 @@ function heap(): Scene {
   const [head] = frame.fields;
   const [, next] = n1.fields;
   if (head === undefined || next === undefined) throw new RangeError("missing pointer field");
+  const heapRegion = region("heap", "heap", [n1.rect, n2.rect]);
+  const below = heapRegion.rect.y + heapRegion.rect.height + metrics.noteFontSize;
   return {
-    regions: [region("stack", "stack", [frame.rect]), region("heap", "heap", [n1.rect, n2.rect])],
+    regions: [region("stack", "stack", [frame.rect]), heapRegion],
     nodes: [frame, n1, n2],
     pointers: [
       pointer("head", center(head.slot), n1.rect),
       pointer("n1.next", center(next.slot), n2.rect, "active"),
+    ],
+    notes: [
+      {
+        text: "two allocations",
+        at: { x: heapRegion.rect.x, y: below },
+        anchor: "start",
+        size: "note",
+      },
     ],
   };
 }
@@ -143,7 +153,7 @@ export const scenes: readonly DemoScene[] = [
     id: "heap",
     title: "A stack variable pointing at two linked heap nodes",
     caption:
-      "Separate rounded boxes are separate allocations. Arrows are pointers and end on the edge of their target; ⌀ is null. Stack on the left, heap on the right.",
+      "Separate rounded boxes are separate allocations, each with a printed shadow. Arrows are pointers: they end on the edge of their target and bend when the ends do not line up; ⌀ is null. Italic notes explain the picture in words.",
     scene: heap(),
   },
   {

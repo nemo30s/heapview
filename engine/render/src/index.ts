@@ -14,6 +14,7 @@ export {
 export {
   center,
   edgePoint,
+  fontSize,
   inset,
   type Label,
   metrics,
@@ -31,7 +32,16 @@ export {
   node,
   nullLabel,
 } from "./node";
-export { type PointerLayout, pointer } from "./pointer";
+export { type PointerLayout, pointer, pointerPath } from "./pointer";
 export { type RegionLayout, type RegionVariant, region } from "./region";
-export { ink, palette, type Role, type RoleStyle, roleCss, roles, type Swatch } from "./roles";
+export {
+  ink,
+  palette,
+  type Role,
+  type RoleStyle,
+  roleCss,
+  roles,
+  type Swatch,
+  shadowCss,
+} from "./roles";
 export { labelBox, type Scene, sceneBounds } from "./scene";
