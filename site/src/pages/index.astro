@@ -40,4 +40,15 @@ const base = import.meta.env.BASE_URL;
       </section>
     ))
   }
+  <section>
+    <h2>Tools</h2>
+    <table>
+      <tbody>
+        <tr>
+          <td><a href={withBase(base, "tools/trace")}>Trace explorer</a></td>
+          <td>Run C++ compiled to WebAssembly and read the trace it records.</td>
+        </tr>
+      </tbody>
+    </table>
+  </section>
 </Base>

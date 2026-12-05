@@ -1,0 +1,67 @@
+import { existsSync } from "node:fs";
+import { describe, expect, it } from "vitest";
+import { formatData, loadHeapview, parseTrace } from "./heapview";
+
+const moduleUrl = new URL("../../public/wasm/heapview.mjs", import.meta.url);
+const built = existsSync(moduleUrl);
+
+describe("parseTrace", () => {
+  it("accepts a trace that matches the schema", () => {
+    const result = parseTrace('{"version":1,"truncated":false,"events":[]}');
+    expect(result).toEqual({ ok: true, trace: { version: 1, truncated: false, events: [] } });
+  });
+
+  it("rejects text that is not JSON", () => {
+    expect(parseTrace("{").ok).toBe(false);
+  });
+
+  it("names what breaks the schema", () => {
+    const result = parseTrace('{"version":2,"events":[]}');
+    expect(result.ok).toBe(false);
+    expect(!result.ok && result.error).toContain("/version");
+  });
+});
+
+describe("formatData", () => {
+  it("keeps the order the C++ wrote", () => {
+    expect(formatData({ index: 3, value: 16, equal: true })).toBe("index=3 value=16 equal=true");
+  });
+});
+
+// The module is built by `cmake --workflow --preset wasm`; CI sets HV_REQUIRE_WASM so it never
+// silently skips there.
+describe("heapview.mjs", () => {
+  it.runIf(process.env["HV_REQUIRE_WASM"] === "1")("is built", () => {
+    expect(built).toBe(true);
+  });
+
+  it.runIf(built)("runs linear search and returns a schema-valid trace", async () => {
+    const heapview = await loadHeapview(moduleUrl);
+    const result = heapview.linearSearch("4, 8, 15, 16, 23, 42", "16");
+    if (!result.ok) throw new Error(result.error);
+    expect(result.trace.events.map((e) => e.kind)).toEqual([
+      "compare",
+      "compare",
+      "compare",
+      "compare",
+      "return",
+    ]);
+    expect(result.trace.events[4]?.data).toEqual({ index: 3 });
+    expect(result.trace.events[0]?.file).toBe("engine/wasm/examples/linear_search.cpp");
+  });
+
+  it.runIf(built)("refuses input it cannot parse", async () => {
+    const heapview = await loadHeapview(moduleUrl);
+    expect(heapview.linearSearch("4, x", "16").ok).toBe(false);
+    expect(heapview.linearSearch("4", "1 2").ok).toBe(false);
+  });
+
+  it.runIf(built)("stops at the trace limit on a long input", async () => {
+    const heapview = await loadHeapview(moduleUrl);
+    const values = Array.from({ length: 10_050 }, (_, i) => i).join(",");
+    const result = heapview.linearSearch(values, "-1");
+    if (!result.ok) throw new Error(result.error);
+    expect(result.trace.truncated).toBe(true);
+    expect(result.trace.events).toHaveLength(10_000);
+  });
+});
