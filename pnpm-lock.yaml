@@ -192,6 +192,25 @@ importers:
         specifier: 7.0.2
         version: 7.0.2
 
+  content:
+    dependencies:
+      '@heapview/render':
+        specifier: workspace:*
+        version: link:../engine/render
+      '@heapview/trace':
+        specifier: workspace:*
+        version: link:../engine/trace
+    devDependencies:
+      '@types/node':
+        specifier: 26.6.11
+        version: 26.6.11
+      typescript:
+        specifier: 7.0.2
+        version: 7.0.2
+      vitest:
+        specifier: 5.1.2
+        version: 5.1.2(@types/node@26.6.11)(@vitest/browser-playwright@5.1.2)(@vitest/ui@5.1.2)(vite@8.4.1(@types/node@26.6.11)(yaml@2.9.1))
+
   engine/render:
     devDependencies:
       typescript:

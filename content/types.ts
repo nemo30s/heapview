@@ -1,0 +1,33 @@
+import type { Scene } from "@heapview/render";
+import type { TraceEvent } from "@heapview/trace";
+
+/** One way to look at a run, such as Concept or Memory (blueprint, rule 6). */
+export interface View {
+  readonly id: string;
+  readonly label: string;
+}
+
+/**
+ * What a topic's visual.ts exports: how to run its example and how to draw and caption each step
+ * of the trace. The page owns the player; the topic only maps events to pictures and words.
+ */
+export interface TopicVisual {
+  /** The WebAssembly export that runs the example on the input, such as `hv_vector_push_back`. */
+  readonly entry: string;
+  /** The input the page opens with: 5 to 12 values chosen to hit the interesting case. */
+  readonly defaultInput: string;
+  /** Repository path of the source file the events point into, shown next to the visual. */
+  readonly source: string;
+  /** The first view is the default. */
+  readonly views: readonly View[];
+  /** What step 0 shows, before the first event. */
+  startCaption(input: string): string;
+  /** The caption of the step that ends with `events[i]`. */
+  caption(events: readonly TraceEvent[], i: number): string;
+  /** Whether "Next interesting" stops at the step that ends with this event. */
+  interesting(event: TraceEvent): boolean;
+  /** The picture after `step` events in `view`. */
+  scene(view: string, events: readonly TraceEvent[], step: number): Scene;
+  /** What the picture shows, for screen readers. */
+  title(view: string, input: string): string;
+}
