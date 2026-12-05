@@ -13,8 +13,8 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  check:
-    name: Lint, typecheck, test and build
+  web:
+    name: Web lint, typecheck, test and build
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -30,3 +30,33 @@ jobs:
       - run: pnpm typecheck
       - run: pnpm test
       - run: pnpm build
+
+  cpp-gcc:
+    name: C++ on GCC 16 with sanitizers, clang-format and clang-tidy
+    runs-on: ubuntu-26.04
+    container: gcc:16.2.0
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Install pinned build and lint tools
+        run: |
+          apt-get -qq update && apt-get -qq install -y python3-venv
+          python3 -m venv /opt/tools
+          /opt/tools/bin/pip install -q -r tools/requirements.txt
+          echo /opt/tools/bin >> "$GITHUB_PATH"
+          git config --global --add safe.directory "$GITHUB_WORKSPACE"
+      - name: Build and test with ASan and UBSan
+        run: cmake --workflow --preset sanitize
+      - name: clang-format
+        run: git ls-files '*.cpp' '*.hpp' | xargs clang-format --dry-run --Werror
+      - name: clang-tidy
+        run: git ls-files '*.cpp' | xargs clang-tidy -p build/sanitize --quiet
+
+  cpp-clang:
+    name: C++ on Clang
+    runs-on: ubuntu-26.04
+    env:
+      CXX: clang++-22
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Build and test
+        run: cmake --workflow --preset debug
