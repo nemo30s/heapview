@@ -27,28 +27,28 @@ export interface RoleStyle {
  */
 export const palette: Readonly<Record<Role, RoleStyle>> = {
   neutral: {
-    light: { fill: "#ffffff", stroke: "#8a8a8a", text: "#1a1a1a" },
-    dark: { fill: "#1c1c1c", stroke: "#7a7a7a", text: "#e6e6e6" },
+    light: { fill: "#fbf8f1", stroke: "#5a5347", text: "#1e1b16" },
+    dark: { fill: "#1d1914", stroke: "#b4aa98", text: "#efe8da" },
     strokeWidth: 1,
   },
   active: {
-    light: { fill: "#cfe0fc", stroke: "#2160c4", text: "#1a1a1a" },
-    dark: { fill: "#22406e", stroke: "#7aa7f0", text: "#e6e6e6" },
+    light: { fill: "#e3e9f7", stroke: "#2e4c9e", text: "#213a7d" },
+    dark: { fill: "#1c2747", stroke: "#7e9bea", text: "#c5d2fa" },
     strokeWidth: 2,
   },
   changed: {
-    light: { fill: "#a85a0c", stroke: "#5c3000", text: "#ffffff" },
-    dark: { fill: "#f0a54a", stroke: "#ffd08a", text: "#1a1a1a" },
+    light: { fill: "#f3ad7f", stroke: "#d2582a", text: "#833011" },
+    dark: { fill: "#6a3921", stroke: "#f08a55", text: "#ffc4a3" },
     strokeWidth: 2,
   },
   done: {
-    light: { fill: "#8cbf95", stroke: "#2f6b3a", text: "#1a1a1a" },
-    dark: { fill: "#376b43", stroke: "#8cd39a", text: "#e6e6e6" },
+    light: { fill: "#b6d29d", stroke: "#4d7b36", text: "#335424" },
+    dark: { fill: "#2b4221", stroke: "#8dbf6e", text: "#c9e8b5" },
     strokeWidth: 1,
   },
   error: {
-    light: { fill: "#fbd5d2", stroke: "#c42b1c", text: "#1a1a1a" },
-    dark: { fill: "#6e2420", stroke: "#ff6b60", text: "#e6e6e6" },
+    light: { fill: "#f7d9d6", stroke: "#b3261e", text: "#7a1712" },
+    dark: { fill: "#3d1414", stroke: "#ff6b60", text: "#ffc9c4" },
     strokeWidth: 3,
   },
 };
@@ -70,10 +70,10 @@ export function roleCss(role: Role): {
 
 /**
  * Greys for everything that is not a state: names, indices, region outlines and invariant
- * shading. They match the interface greys in site/src/styles/global.css.
+ * shading. They match --ink, --ink-2 and --sunk in site/src/styles/global.css.
  */
 export const ink = {
-  text: "light-dark(#1a1a1a, #e6e6e6)",
-  muted: "light-dark(#5c5c5c, #a3a3a3)",
-  shade: "light-dark(#e8e8e8, #2c2c2c)",
+  text: "light-dark(#1e1b16, #efe8da)",
+  muted: "light-dark(#5a5347, #b4aa98)",
+  shade: "light-dark(#ede6d8, #241f19)",
 } as const;

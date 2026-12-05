@@ -1,26 +1,24 @@
-/* Near-monochrome interface: the only colour on screen belongs to the state colours in visuals. */
+/*
+ * Paper: ink on paper for the interface, colour only for state inside the picture.
+ * Values and contrast are in the blueprint's "Look and feel"; light-dark() lets a theme toggle
+ * switch everything by setting color-scheme alone.
+ */
 :root {
   color-scheme: light dark;
-  --fg: #1a1a1a;
-  --fg-muted: #5c5c5c;
-  --bg: #ffffff;
-  --bg-subtle: #f5f5f5;
-  --border: #d4d4d4;
-  --link: #1a1a1a;
-  --font-sans: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
-  --font-mono: ui-monospace, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace;
-  --radius: 3px;
-}
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --fg: #e6e6e6;
-    --fg-muted: #a3a3a3;
-    --bg: #141414;
-    --bg-subtle: #1e1e1e;
-    --border: #3a3a3a;
-    --link: #e6e6e6;
-  }
+  --bg: light-dark(#f5f0e6, #15120e);
+  --sunk: light-dark(#ede6d8, #241f19);
+  --ink: light-dark(#1e1b16, #efe8da);
+  --ink-2: light-dark(#5a5347, #b4aa98);
+  --ink-3: light-dark(#6b6459, #918776);
+  --line: light-dark(#e2d9c8, #2e2820);
+  --line-2: light-dark(#cfc4ae, #423a2f);
+
+  /* State colours live in engine/render/src/roles.ts; focus borrows the active outline. */
+  --focus: light-dark(#2e4c9e, #7e9bea);
+
+  --r: 10px;
+  --r-sm: 7px;
 }
 
 * {
@@ -28,9 +26,11 @@
 }
 
 html {
-  font: 15px / 1.5 var(--font-sans);
-  color: var(--fg);
+  font: 17px / 1.65 var(--font-sans);
+  color: var(--ink);
   background: var(--bg);
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
 }
 
 body {
@@ -42,27 +42,38 @@ body {
 h1,
 h2,
 h3 {
-  line-height: 1.25;
-  margin: 1.5rem 0 0.5rem;
+  font-family: var(--font-display);
+  font-weight: 500;
+  line-height: 1.2;
+  margin: 1.75rem 0 0.5rem;
 }
 
 h1 {
-  font-size: 1.5rem;
+  font-size: 2.25rem;
+  letter-spacing: -0.01em;
 }
 
 h2 {
-  font-size: 1.15rem;
-  padding-bottom: 0.25rem;
-  border-bottom: 1px solid var(--border);
+  font-size: 1.5rem;
 }
 
 h3 {
-  font-size: 1rem;
+  font-size: 1.2rem;
 }
 
 a {
-  color: var(--link);
-  text-underline-offset: 2px;
+  color: inherit;
+  text-decoration-color: var(--line-2);
+  text-underline-offset: 3px;
+}
+
+a:hover {
+  text-decoration-color: currentColor;
+}
+
+:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
 }
 
 code,
@@ -70,13 +81,13 @@ kbd,
 pre,
 .mono {
   font-family: var(--font-mono);
-  font-size: 0.9em;
+  font-size: 0.88em;
 }
 
 code {
-  padding: 0 0.2em;
-  background: var(--bg-subtle);
-  border-radius: var(--radius);
+  padding: 0.05em 0.3em;
+  background: var(--sunk);
+  border-radius: 4px;
 }
 
 table {
@@ -86,8 +97,8 @@ table {
 
 th,
 td {
-  padding: 0.25rem 0.75rem 0.25rem 0;
-  border-bottom: 1px solid var(--border);
+  padding: 0.35rem 0.75rem 0.35rem 0;
+  border-bottom: 1px solid var(--line);
   text-align: left;
   vertical-align: top;
 }
@@ -97,7 +108,7 @@ th {
 }
 
 .muted {
-  color: var(--fg-muted);
+  color: var(--ink-2);
 }
 
 .site-header,
@@ -109,17 +120,19 @@ th {
 }
 
 .site-header {
-  border-bottom: 1px solid var(--border);
+  border-bottom: 1px solid var(--line);
 }
 
 .site-header .home {
-  font-weight: 600;
+  font-family: var(--font-display);
+  font-size: 1.2rem;
+  font-weight: 500;
   text-decoration: none;
 }
 
 .site-footer {
   margin-top: 3rem;
-  border-top: 1px solid var(--border);
+  border-top: 1px solid var(--line);
   font-size: 0.875rem;
 }
 
@@ -136,13 +149,13 @@ th {
 .inline-list li + li::before {
   content: var(--separator, "/");
   margin-right: 0.5rem;
-  color: var(--fg-muted);
+  color: var(--ink-3);
 }
 
 .placeholder {
   padding: 1rem;
-  border: 1px dashed var(--border);
-  border-radius: var(--radius);
+  border: 1px dashed var(--line-2);
+  border-radius: var(--r);
 }
 
 /* Read by screen readers, not shown. */

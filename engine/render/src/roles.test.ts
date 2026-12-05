@@ -38,9 +38,9 @@ describe("palette", () => {
 
   it("writes CSS that follows the page theme", () => {
     expect(roleCss("active")).toEqual({
-      fill: "light-dark(#cfe0fc, #22406e)",
-      stroke: "light-dark(#2160c4, #7aa7f0)",
-      text: "light-dark(#1a1a1a, #e6e6e6)",
+      fill: "light-dark(#e3e9f7, #1c2747)",
+      stroke: "light-dark(#2e4c9e, #7e9bea)",
+      text: "light-dark(#213a7d, #c5d2fa)",
       strokeWidth: 2,
     });
   });
