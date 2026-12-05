@@ -84,6 +84,97 @@
               }
             }
           }
+        },
+        {
+          "description": "hash names the key, its hash as a decimal string (64 bits do not fit a JSON number exactly) and the bucket it maps to. Added with the hash set topic.",
+          "if": {
+            "type": "object",
+            "properties": {
+              "kind": {
+                "enum": ["hash"]
+              }
+            }
+          },
+          "then": {
+            "type": "object",
+            "properties": {
+              "data": {
+                "type": "object",
+                "required": ["key", "hash", "bucket"],
+                "properties": {
+                  "key": {
+                    "description": "The key as the container sees it.",
+                    "$ref": "#/$defs/value"
+                  },
+                  "hash": {
+                    "type": "string",
+                    "pattern": "^(0|[1-9][0-9]*)$"
+                  },
+                  "bucket": {
+                    "type": "integer",
+                    "minimum": 0
+                  }
+                }
+              }
+            }
+          }
+        },
+        {
+          "description": "link names the block a pointer now leads to: the vector's new heap block, or the hash set node just linked into the list. Added with the hash set topic.",
+          "if": {
+            "type": "object",
+            "properties": {
+              "kind": {
+                "enum": ["link"]
+              }
+            }
+          },
+          "then": {
+            "type": "object",
+            "properties": {
+              "data": {
+                "type": "object",
+                "required": ["block"],
+                "properties": {
+                  "block": {
+                    "description": "Identifies the block within the run, from 1.",
+                    "type": "integer",
+                    "minimum": 1
+                  }
+                }
+              }
+            }
+          }
+        },
+        {
+          "description": "rehash names the new bucket count and the one before it. Added with the hash set topic.",
+          "if": {
+            "type": "object",
+            "properties": {
+              "kind": {
+                "enum": ["rehash"]
+              }
+            }
+          },
+          "then": {
+            "type": "object",
+            "properties": {
+              "data": {
+                "type": "object",
+                "required": ["buckets", "previous"],
+                "properties": {
+                  "buckets": {
+                    "type": "integer",
+                    "minimum": 1
+                  },
+                  "previous": {
+                    "type": "integer",
+                    "minimum": 1
+                  }
+                }
+              }
+            }
+          }
         }
       ]
     },

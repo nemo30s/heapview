@@ -1,0 +1,15 @@
+{
+  "version": 1,
+  "events": [
+    {
+      "kind": "hash",
+      "file": "a.hpp",
+      "line": 1,
+      "data": {
+        "key": -1,
+        "hash": -1,
+        "bucket": 0
+      }
+    }
+  ]
+}
