@@ -11,8 +11,21 @@ Node 26 (`.node-version`) and pnpm 12 (`packageManager` in `package.json`).
 pnpm install
 pnpm lint        # Biome: lint and format check
 pnpm format      # Biome: apply fixes and formatting
-pnpm typecheck   # TypeScript in every workspace package
+pnpm typecheck   # astro check and tsc in every workspace package
+pnpm test        # unit tests
+pnpm build       # static site in site/dist
+pnpm dev         # local site at http://localhost:4321/heapview/
 ```
+
+## Adding a topic
+
+A topic is one folder, `content/<section>/<id>/`, where `<section>` is the URL segment of its
+category (`ds`, `algo`, ...). It holds:
+
+- `topic.yaml`: metadata, validated at build time by `site/src/lib/topic.ts`. Unknown keys fail the
+  build, and complexity claims need a cppreference or standard source.
+- `index.md`: exactly three `##` sections, in this order: _How it works_, _When to use it, and when
+  not_, _Gotchas_. The other six sections of the page are built from `topic.yaml`.
 
 ## Workflow
 
