@@ -13,13 +13,13 @@ carets, back to front) and positions nothing itself. The visual vocabulary page,
 [`/tools/primitives/`](https://nemo30s.github.io/heapview/tools/primitives/), shows every primitive,
 and its scenes are the screenshot tests.
 
-| Shape                    | Function  | What it draws                                                                                                |
-| ------------------------ | --------- | ------------------------------------------------------------------------------------------------------------ |
-| Contiguous memory        | `cellRow` | Square cells touching in one row, the index underneath. `spare` cells are dashed, `padding` cells hatched    |
-| A heap allocation        | `node`    | A rounded box of named fields, one per row. A null pointer field shows ⌀                                     |
-| A pointer                | `pointer` | A straight arrow from a field's slot to the edge of its target, never into its middle                        |
-| A variable or iterator   | `carets`  | A small labelled caret above the cell, or below its index. Carets on the same cell stack outward             |
-| Stack, heap or invariant | `region`  | `frame`: an outlined area with its label inside the top. `shade`: a filled band behind the invariant's cells |
+| Shape                    | Function  | What it draws                                                                                                                                             |
+| ------------------------ | --------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Contiguous memory        | `cellRow` | Square cells touching in one row, the index underneath. `spare` cells are dashed, `padding` cells hatched                                                 |
+| A heap allocation        | `node`    | A rounded box of named fields, one per row. A null pointer field shows ⌀                                                                                  |
+| A pointer                | `pointer` | A straight arrow from a field's slot to the edge of its target, never into its middle                                                                     |
+| A variable or iterator   | `carets`  | A small labelled caret above the cell, or below its index. Carets on the same cell stack outward                                                          |
+| Stack, heap or invariant | `region`  | `frame`: an outlined area with its label inside the top, or the bottom when arrows arrive from above. `shade`: a filled band behind the invariant's cells |
 
 Rules the layouts enforce:
 

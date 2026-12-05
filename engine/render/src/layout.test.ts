@@ -158,6 +158,14 @@ describe("region", () => {
     expect(r.label.at.y).toBeGreaterThan(r.rect.y);
   });
 
+  it("can put the label inside the bottom instead, leaving the top edge clear", () => {
+    const r = region("block", "block", [square], { labelAt: "bottom" });
+    expect(r.rect.y).toBe(square.y - metrics.regionPadding);
+    expect(r.rect.height).toBe(region("block", "block", [square]).rect.height);
+    expect(r.label.at.y).toBeGreaterThan(square.y + square.height);
+    expect(r.label.at.y).toBeLessThan(r.rect.y + r.rect.height);
+  });
+
   it("shades an invariant with the label underneath", () => {
     const r = region("sorted", "sorted", [square], { variant: "shade" });
     expect(r.rect).toEqual(inset(square, -metrics.shadePadding));
@@ -176,6 +184,11 @@ describe("sceneBounds", () => {
     expect(box.x).toBeLessThan(0);
     expect(box.y).toBe(labelBox(caret.label).y);
     expect(box.y + box.height).toBe(row.bounds.height);
+  });
+
+  it("keeps the extent even where nothing is drawn", () => {
+    const extent = { x: -10, y: 0, width: 500, height: 300 };
+    expect(sceneBounds({ rows: [cellRow([{ key: "a" }])], extent })).toEqual(extent);
   });
 
   it("measures labels from their anchor", () => {

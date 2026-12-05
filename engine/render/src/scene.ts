@@ -12,6 +12,11 @@ export interface Scene {
   readonly nodes?: readonly NodeLayout[];
   readonly pointers?: readonly PointerLayout[];
   readonly carets?: readonly CaretLayout[];
+  /**
+   * Area the picture keeps even when nothing is drawn there, such as room for a block that
+   * appears later, so the frame does not resize and shapes do not seem to move between steps.
+   */
+  readonly extent?: Rect;
 }
 
 /** The box a label occupies, from the same character-width estimate the layouts use. */
@@ -26,6 +31,7 @@ export function labelBox(label: Label): Rect {
 export function sceneBounds(scene: Scene): Rect {
   const point = (p: { x: number; y: number }): Rect => ({ x: p.x, y: p.y, width: 0, height: 0 });
   return union([
+    ...(scene.extent === undefined ? [] : [scene.extent]),
     ...(scene.regions ?? []).flatMap((r) => [r.rect, labelBox(r.label)]),
     ...(scene.rows ?? []).flatMap((r) => [r.bounds]),
     ...(scene.nodes ?? []).map((n) => n.rect),

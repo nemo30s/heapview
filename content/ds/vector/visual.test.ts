@@ -1,4 +1,5 @@
 import { readFileSync } from "node:fs";
+import { sceneBounds } from "@heapview/render";
 import type { Trace } from "@heapview/trace";
 import { validate } from "@heapview/trace/validate";
 import { describe, expect, it } from "vitest";
@@ -130,6 +131,15 @@ describe("vector scenes", () => {
     expect(start.nodes?.[0]?.fields.map((f) => f.value.text)).toEqual(["⌀", "⌀", "⌀"]);
     expect(start.pointers).toEqual([]);
     expect(start.nodes?.[0]?.role).toBe("active");
+  });
+
+  it("keeps the same frame at every step, so nothing seems to move when a block is freed", () => {
+    for (const scene of [conceptScene, memoryScene]) {
+      const frames = new Set(
+        events.map((_, i) => JSON.stringify(sceneBounds(scene(events, i + 1)))),
+      );
+      expect(frames.size).toBe(1);
+    }
   });
 
   it("draws step 0 in both views without failing", () => {

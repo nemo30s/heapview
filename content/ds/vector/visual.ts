@@ -107,16 +107,32 @@ function roles(last: TraceEvent | undefined): {
   };
 }
 
-const slotHeight =
-  metrics.regionLabelHeight + 2 * metrics.regionPadding + metrics.cell + metrics.indexHeight + 24;
+/** Height of a block's frame: its label, padding, the cells and their indices. */
+const frameHeight =
+  metrics.regionLabelHeight + 2 * metrics.regionPadding + metrics.cell + metrics.indexHeight;
 
-// Blocks alternate between two slots, so a new block appears beside the old one and stays where
-// it is when the old one is freed: nothing moves unless data moved.
-function rows(state: VectorState, last: TraceEvent | undefined, origin: Point) {
+/**
+ * Two places a block can be drawn, one above the other with `gap` between them. Blocks alternate
+ * between them, so a new block appears beside the old one and stays where it is when the old one
+ * is freed: nothing moves unless data moved. With `facing`, the lower block's label goes under its
+ * cells, so the edges that face the gap are clear for arrows.
+ */
+interface Slots {
+  readonly origin: Point;
+  readonly gap: number;
+  readonly facing?: boolean;
+}
+
+const slotOf = (block: number) => (block - 1) % 2;
+
+const labelAt = (slots: Slots, block: number) =>
+  slots.facing === true && slotOf(block) === 1 ? "bottom" : "top";
+
+function rows(state: VectorState, last: TraceEvent | undefined, slots: Slots) {
   const r = roles(last);
   return state.blocks.map((b) => {
-    const y =
-      origin.y + metrics.regionLabelHeight + metrics.regionPadding + ((b.id - 1) % 2) * slotHeight;
+    const top = slots.origin.y + slotOf(b.id) * (frameHeight + slots.gap);
+    const label = labelAt(slots, b.id) === "top" ? metrics.regionLabelHeight : 0;
     const row = cellRow(
       b.cells.map((v, i) => {
         const role = r.cells.get(cellKey(b.id, i)) ?? (r.block === b.id ? "active" : "neutral");
@@ -124,20 +140,42 @@ function rows(state: VectorState, last: TraceEvent | undefined, origin: Point) {
           ? { key: cellKey(b.id, i), kind: "spare" as const, role }
           : { key: cellKey(b.id, i), value: String(v), role };
       }),
-      { x: origin.x + metrics.regionPadding, y },
+      {
+        x: slots.origin.x + metrics.regionPadding,
+        y: top + label + metrics.regionPadding,
+      },
     );
     return { block: b, row };
   });
 }
 
-function blockFrame(key: string, label: string, row: CellRowLayout) {
-  return region(key, label, [row.bounds]);
+/** Room for both slots at the run's largest capacity, so the picture never changes size. */
+function extent(events: readonly TraceEvent[], slots: Slots): Rect {
+  const capacity = Math.max(
+    0,
+    ...events.filter((e) => e.kind === "alloc").map((e) => int(e, "capacity")),
+  );
+  return {
+    ...slots.origin,
+    width: 2 * metrics.regionPadding + capacity * metrics.cell,
+    height: 2 * frameHeight + slots.gap,
+  };
+}
+
+function blockFrame(
+  key: string,
+  label: string,
+  row: CellRowLayout,
+  labelAt: "top" | "bottom" = "top",
+) {
+  return region(key, label, [row.bounds], { labelAt });
 }
 
 /** Concept view: the elements as one row with spare capacity dashed, and a new block beside it. */
 export function conceptScene(events: readonly TraceEvent[], step: number): Scene {
   const state = replay(events, step);
-  const placed = rows(state, events[step - 1], { x: 0, y: 0 });
+  const slots = { origin: { x: 0, y: 0 }, gap: 24 };
+  const placed = rows(state, events[step - 1], slots);
   const empty = {
     x: metrics.regionPadding,
     y: metrics.regionLabelHeight + metrics.regionPadding,
@@ -158,13 +196,18 @@ export function conceptScene(events: readonly TraceEvent[], step: number): Scene
             ),
           ),
     rows: placed.map((p) => p.row),
+    extent: extent(events, slots),
   };
 }
 
-/** Where a pointer into a block lands: the top of the boundary before `index`. */
-function boundary(row: CellRowLayout, index: number): Rect {
+/**
+ * Where a pointer into a block lands: the boundary before `index`, at the edge that faces the
+ * header, which sits between the two slots.
+ */
+function boundary(row: CellRowLayout, block: number, index: number): Rect {
   const width = row.cells[0]?.rect.width ?? metrics.cell;
-  return { x: row.bounds.x + index * width, y: row.bounds.y, width: 0, height: 0 };
+  const y = slotOf(block) === 0 ? row.bounds.y + metrics.cell : row.bounds.y;
+  return { x: row.bounds.x + index * width, y, width: 0, height: 0 };
 }
 
 /**
@@ -177,6 +220,9 @@ export function memoryScene(events: readonly TraceEvent[], step: number): Scene 
   const bytes = sizes(events);
   const linked = state.blocks.find((b) => b.id === state.current);
   const to = (target: string) => (linked === undefined ? { to: null } : { to: target });
+  // The header sits in the gap between the two block slots, so its arrows reach the upper block
+  // from below and the lower one from above, and never cross the other block.
+  const top = metrics.regionLabelHeight + metrics.regionPadding;
   const header = node(
     "v",
     [
@@ -184,29 +230,24 @@ export function memoryScene(events: readonly TraceEvent[], step: number): Scene 
       { name: "_M_finish", value: to("finish") },
       { name: "_M_end_of_storage", value: to("end") },
     ],
-    {
-      x: metrics.regionPadding,
-      y: metrics.regionLabelHeight + metrics.regionPadding,
-      role: roles(last).header,
-    },
+    { x: metrics.regionPadding, y: top + frameHeight + 8, role: roles(last).header },
   );
   const stack = region("stack", `stack: v, ${bytes.header} B`, [header.rect]);
-  // The heap sits to the right of the stack and below the header, so pointers arrive from above.
-  const heapOrigin = {
-    x: stack.rect.x + stack.rect.width + 32,
-    y: header.rect.y + header.rect.height + 16,
+  const slots = {
+    origin: { x: stack.rect.x + stack.rect.width + 32 + metrics.regionPadding, y: top },
+    gap: header.rect.height + 16,
+    facing: true,
   };
-  const placed = rows(state, last, {
-    x: heapOrigin.x + metrics.regionPadding,
-    y: heapOrigin.y + metrics.regionLabelHeight,
-  });
+  const room = extent(events, slots);
+  const placed = rows(state, last, slots);
   const frames = placed.map(({ block, row }) =>
-    blockFrame(`block${block.id}`, `block ${block.id}: ${block.capacity * bytes.element} B`, row),
+    blockFrame(
+      `block${block.id}`,
+      `block ${block.id}: ${block.capacity * bytes.element} B`,
+      row,
+      labelAt(slots, block.id),
+    ),
   );
-  const heapArea =
-    frames.length === 0
-      ? [{ ...heapOrigin, width: metrics.cell, height: metrics.cell }]
-      : frames.map((f) => f.rect);
   const current = placed.find((p) => p.block.id === state.current);
   const role: Role = last?.kind === "link" ? "active" : "neutral";
   const fields = header.fields;
@@ -214,12 +255,12 @@ export function memoryScene(events: readonly TraceEvent[], step: number): Scene 
     current === undefined
       ? []
       : [
-          boundary(current.row, 0),
-          boundary(current.row, state.size),
-          boundary(current.row, current.block.capacity),
+          boundary(current.row, current.block.id, 0),
+          boundary(current.row, current.block.id, state.size),
+          boundary(current.row, current.block.id, current.block.capacity),
         ];
   return {
-    regions: [stack, region("heap", "heap", heapArea), ...frames],
+    regions: [stack, region("heap", "heap", [room]), ...frames],
     rows: placed.map((p) => p.row),
     nodes: [header],
     pointers: targets.flatMap((target, i) => {

@@ -1,7 +1,8 @@
 import { inset, type Label, metrics, type Rect, union } from "./geometry";
 
 /**
- * `frame` outlines an area such as the stack or the heap, its label inside the top-left corner.
+ * `frame` outlines an area such as the stack or the heap, its label inside the top-left corner, or
+ * the bottom-left one when arrows arrive from above and would cross a label at the top.
  * `shade` fills the part of a structure where an invariant holds, such as a sorted prefix, its
  * label underneath.
  */
@@ -19,20 +20,26 @@ export function region(
   key: string,
   label: string,
   around: readonly Rect[],
-  options: { readonly variant?: RegionVariant; readonly padding?: number } = {},
+  options: {
+    readonly variant?: RegionVariant;
+    readonly padding?: number;
+    readonly labelAt?: "top" | "bottom";
+  } = {},
 ): RegionLayout {
   const {
     variant = "frame",
     padding = variant === "frame" ? metrics.regionPadding : metrics.shadePadding,
+    labelAt = "top",
   } = options;
   const box = inset(union(around), -padding);
   if (variant === "frame") {
     const rect = {
       ...box,
-      y: box.y - metrics.regionLabelHeight,
+      y: labelAt === "top" ? box.y - metrics.regionLabelHeight : box.y,
       height: box.height + metrics.regionLabelHeight,
     };
-    const at = { x: rect.x + metrics.textPadding, y: rect.y + metrics.regionLabelHeight / 2 + 2 };
+    const band = labelAt === "top" ? rect.y : box.y + box.height;
+    const at = { x: rect.x + metrics.textPadding, y: band + metrics.regionLabelHeight / 2 + 2 };
     return { key, variant, rect, label: { text: label, at, anchor: "start", size: "small" } };
   }
   const at = { x: box.x + box.width / 2, y: box.y + box.height + metrics.labelHeight / 2 };
