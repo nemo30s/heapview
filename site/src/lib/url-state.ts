@@ -38,3 +38,15 @@ export function writeUrlState(params: URLSearchParams, state: UrlState): URLSear
   set("step", state.step === 0 ? undefined : String(state.step));
   return next;
 }
+
+/**
+ * The address to replace the current one with: the same path and fragment, so a skip link or an
+ * anchor the reader followed survives, and no `?` when there is nothing to keep.
+ */
+export function stateHref(
+  location: Pick<Location, "pathname" | "hash">,
+  params: URLSearchParams,
+): string {
+  const query = params.toString();
+  return `${location.pathname}${query === "" ? "" : `?${query}`}${location.hash}`;
+}

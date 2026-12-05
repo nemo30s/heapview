@@ -1,0 +1,85 @@
+import { readdirSync, readFileSync } from "node:fs";
+import { join, relative } from "node:path";
+import { gzipSync } from "node:zlib";
+import { expect, test } from "@playwright/test";
+
+/**
+ * What a page may load before the reader does anything, in KiB after gzip, by kind of file. Set
+ * on 5 December 2026 from what the pages loaded then, plus about 10%: index pages 21.2 KiB of
+ * JavaScript and 179.6 KiB of fonts; topic pages 161.3 KiB of JavaScript, 194.1 KiB of fonts and
+ * a 14.4 KiB WebAssembly module. The search index loads only when search opens and is not counted.
+ * Raise a number only with a reason in the pull request.
+ */
+const budget = {
+  index: { html: 8, css: 3, js: 24, font: 198 },
+  topic: { html: 14, css: 3, js: 178, font: 214, wasm: 16 },
+} as const satisfies Record<string, Partial<Record<Kind, number>>>;
+
+type Kind = "html" | "css" | "js" | "font" | "wasm";
+const kinds: Readonly<Record<string, Kind>> = {
+  ".html": "html",
+  ".css": "css",
+  ".js": "js",
+  ".mjs": "js",
+  ".woff2": "font",
+  ".wasm": "wasm",
+};
+
+const dist = new URL("../dist/", import.meta.url).pathname;
+
+// Every page a reader can reach: the home page and section indexes, and each topic. Tools are for
+// contributors and have no budget.
+function readerPages(dir = dist): string[] {
+  return readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
+    const path = join(dir, entry.name);
+    if (entry.isDirectory())
+      return ["tools", "pagefind", "_astro", "wasm"].includes(entry.name) ? [] : readerPages(path);
+    return entry.name === "index.html" ? [relative(dist, dir)] : [];
+  });
+}
+
+// Bytes are read from the built files and gzipped at level 9, so the numbers do not depend on
+// the server or the network.
+function weigh(paths: Iterable<string>): Map<string, number> {
+  const bytes = new Map<string, number>();
+  for (const path of paths) {
+    const file = join(
+      dist,
+      path.replace(/^\/heapview\//, ""),
+      path.endsWith("/") ? "index.html" : "",
+    );
+    const kind = kinds[file.slice(file.lastIndexOf("."))] ?? file.slice(file.lastIndexOf("."));
+    bytes.set(kind, (bytes.get(kind) ?? 0) + gzipSync(readFileSync(file), { level: 9 }).length);
+  }
+  return bytes;
+}
+
+for (const page of readerPages()) {
+  const kind = page.split("/").length === 2 ? "topic" : "index";
+
+  test(`/${page} loads no more than the ${kind} page budget`, async ({ page: tab }) => {
+    const loaded = new Set<string>();
+    tab.on("response", (response) => {
+      const { pathname } = new URL(response.url());
+      if (pathname.startsWith("/heapview/")) loaded.add(pathname);
+    });
+    await tab.goto(page === "" ? "" : `${page}/`);
+    await tab.waitForLoadState("networkidle");
+
+    const limits: Partial<Record<string, number>> = budget[kind];
+    const report = [...weigh(loaded)].map(([type, bytes]) => {
+      const limit = limits[type];
+      return {
+        type,
+        kib: Math.round((bytes / 1024) * 10) / 10,
+        limit,
+        over: limit === undefined || bytes > limit * 1024,
+      };
+    });
+    console.log(`/${page}`, JSON.stringify(report));
+    expect(
+      report.filter((r) => r.over),
+      "over budget, or a kind of file with no budget",
+    ).toEqual([]);
+  });
+}

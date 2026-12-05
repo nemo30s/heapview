@@ -2,7 +2,7 @@
 import { onMount } from "svelte";
 import { type Heapview, loadHeapview, type RunResult } from "../lib/heapview";
 import { caption, isInteresting, parseValues, scene, startCaption } from "../lib/linear-search";
-import { readUrlState, writeUrlState } from "../lib/url-state";
+import { readUrlState, stateHref, writeUrlState } from "../lib/url-state";
 import Player from "./player/Player.svelte";
 
 interface Props {
@@ -26,8 +26,8 @@ function writeUrl(step: number) {
   if (run === undefined) return;
   const params = new URLSearchParams(window.location.search);
   params.set("target", run.target);
-  const query = writeUrlState(params, { input: run.values, step }).toString();
-  history.replaceState(history.state, "", `${window.location.pathname}?${query}`);
+  const next = writeUrlState(params, { input: run.values, step });
+  history.replaceState(history.state, "", stateHref(window.location, next));
 }
 
 function execute(step: number) {
