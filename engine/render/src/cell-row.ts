@@ -31,24 +31,36 @@ export interface CellRowOptions {
   readonly y?: number;
   /** Index under each value and spare cell, counted from 0; padding cells have none. */
   readonly indices?: boolean;
+  /**
+   * Where the indices go: under the cells, or above them when arrows leave the cells downward
+   * and would cross an index underneath.
+   */
+  readonly indexAt?: "below" | "above";
+  /** Width of every cell, at least the square, so cells can line up with shapes under them. */
+  readonly width?: number;
 }
 
 /**
  * Contiguous memory: cells touching in one row, in address order. Every cell in a row has the
- * same width, which grows past a square only when a value would not fit.
+ * same width, which grows past a square only when a value would not fit or `width` asks for more.
  * @throws RangeError if two cells share a key.
  */
 export function cellRow(cells: readonly CellSpec[], options: CellRowOptions = {}): CellRowLayout {
-  const { x = 0, y = 0, indices = true } = options;
+  const { x = 0, y = 0, indices = true, indexAt = "below", width: least = metrics.cell } = options;
+  const top = indices && indexAt === "above" ? y + metrics.indexHeight : y;
+  const indexY =
+    indexAt === "above"
+      ? y + metrics.indexHeight / 2
+      : top + metrics.cell + metrics.indexHeight / 2;
   if (new Set(cells.map((c) => c.key)).size !== cells.length) {
     throw new RangeError("cell keys must be unique within a row");
   }
   const widest = Math.max(0, ...cells.map((c) => textWidth(c.value ?? "")));
-  const width = Math.max(metrics.cell, Math.ceil(widest + 2 * metrics.textPadding));
+  const width = Math.max(metrics.cell, least, Math.ceil(widest + 2 * metrics.textPadding));
   let index = 0;
   const boxes = cells.map((spec, i): CellBox => {
     const kind = spec.kind ?? "value";
-    const rect = { x: x + i * width, y, width, height: metrics.cell };
+    const rect = { x: x + i * width, y: top, width, height: metrics.cell };
     const cx = rect.x + width / 2;
     const box: CellBox = { key: spec.key, kind, role: spec.role ?? "neutral", rect };
     const value: Label | undefined =
@@ -56,7 +68,7 @@ export function cellRow(cells: readonly CellSpec[], options: CellRowOptions = {}
         ? undefined
         : {
             text: spec.value,
-            at: { x: cx, y: y + metrics.cell / 2 },
+            at: { x: cx, y: top + metrics.cell / 2 },
             anchor: "middle",
             size: "value",
           };
@@ -64,7 +76,7 @@ export function cellRow(cells: readonly CellSpec[], options: CellRowOptions = {}
       indices && kind !== "padding"
         ? {
             text: String(index++),
-            at: { x: cx, y: y + metrics.cell + metrics.indexHeight / 2 },
+            at: { x: cx, y: indexY },
             anchor: "middle",
             size: "small",
           }

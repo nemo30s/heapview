@@ -1,0 +1,253 @@
+import { readFileSync } from "node:fs";
+import { sceneBounds } from "@heapview/render";
+import type { Trace, TraceEvent } from "@heapview/trace";
+import { validate } from "@heapview/trace/validate";
+import { describe, expect, it } from "vitest";
+import {
+  caption,
+  conceptScene,
+  cost,
+  counters,
+  type HashSetState,
+  memoryScene,
+  replay,
+  sizes,
+  visual,
+} from "./visual";
+
+// The trace the C++ tests snapshot: s(5), then insert 42, 7, 19, 3, 12, 30 (tests/snapshots).
+const trace: unknown = JSON.parse(
+  readFileSync(new URL("tests/snapshots/basic.json", import.meta.url), "utf8"),
+);
+if (!validate(trace)) throw new Error("basic.json does not match trace.schema.json");
+const { events } = trace as Trace;
+
+function keys(state: HashSetState, ids: readonly number[]): number[] {
+  return ids.map((id) => state.nodes.get(id)?.key ?? Number.NaN);
+}
+
+function list(state: HashSetState): number[] {
+  const ids: number[] = [];
+  for (let id = state.head; id !== null; id = state.nodes.get(id)?.next ?? null) ids.push(id);
+  return keys(state, ids);
+}
+
+describe("hash set replay", () => {
+  it("reads the model's sizes from the trace", () => {
+    expect(sizes(events)).toEqual({ header: 56, node: 16, pointer: 8 });
+  });
+
+  it("ends in the order std::unordered_set iterates, buckets pointing before their first key", () => {
+    const end = replay(events, events.length);
+    // GCC 16.2: std::unordered_set<int> s(5), the same inserts, iterates 42 7 12 30 19 3.
+    expect(list(end)).toEqual([42, 7, 12, 30, 19, 3]);
+    expect(end.tables).toHaveLength(1);
+    const [table] = end.tables;
+    // Bucket 9 holds the first key, so it points at _M_before_begin (0); bucket 8 holds 30 and
+    // 19 and points at 12, the node before 30.
+    const before = (id: number | null) =>
+      id === null ? null : id === 0 ? "before_begin" : end.nodes.get(id)?.key;
+    expect(table?.heads.map(before)).toEqual([
+      null,
+      7,
+      null,
+      19,
+      null,
+      null,
+      null,
+      42,
+      12,
+      "before_begin",
+      null,
+    ]);
+    expect(end.size).toBe(6);
+  });
+
+  it("relinks one node at a time, keeping the rest of the old list until it is freed", () => {
+    // Step 27: 3, 19 and 12 are in the new array; 7 and 42 still wait in old order.
+    const mid = replay(events, 27);
+    expect(list(mid)).toEqual([12, 19, 3]);
+    expect(keys(mid, mid.rehash?.pending ?? [])).toEqual([7, 42]);
+    expect(mid.current).toBe(1);
+    expect(mid.tables.map((t) => t.count)).toEqual([5, 11]);
+    // Step 30 frees the old array and the set points at the new one.
+    expect(replay(events, 29).current).toBe(1);
+    expect(replay(events, 30)).toMatchObject({ current: 8, rehash: undefined });
+  });
+
+  it("rejects a trace whose links disagree with libstdc++'s linking", () => {
+    const tampered = events.map(
+      (e, i): TraceEvent => (i === 19 ? { ...e, data: { ...e.data, after: 0 } } : e),
+    );
+    expect(() => replay(tampered, 20)).toThrow(RangeError);
+  });
+});
+
+describe("hash set captions", () => {
+  it("describes every step of the snapshot in plain words", () => {
+    expect(visual.startCaption("42, 7, 19, 3, 12, 30")).toBe(
+      "Insert 42, 7, 19, 3, 12, 30 into std::unordered_set<int> s(5), made with a hint of 5 buckets.",
+    );
+    expect(events.map((_, i) => caption(events, i))).toEqual([
+      "s is constructed: 56 bytes on the stack, with one bucket inside the object and no heap memory yet.",
+      "The bucket hint gives 5 buckets (40 bytes), all empty: s allocates them as one array.",
+      "hash(42) = 42, and 42 % 5 = 2. Bucket 2 is empty, so there is nothing to compare.",
+      "Allocate a node for 42: 16 bytes, a next pointer and the key.",
+      "Link 42: bucket 2 was empty, so 42 goes to the front of the whole list.",
+      "hash(7) = 7, and 7 % 5 = 2. Bucket 2 holds 42: a collision, so compare.",
+      "7 ≠ 42, and that was the last key in the bucket: 7 is new.",
+      "Allocate a node for 7: 16 bytes, a next pointer and the key.",
+      "Link 7: 7 goes to the front of bucket 2, before 42.",
+      "hash(19) = 19, and 19 % 5 = 4. Bucket 4 is empty, so there is nothing to compare.",
+      "Allocate a node for 19: 16 bytes, a next pointer and the key.",
+      "Link 19: bucket 4 was empty, so 19 goes to the front of the whole list.",
+      "hash(3) = 3, and 3 % 5 = 3. Bucket 3 is empty, so there is nothing to compare.",
+      "Allocate a node for 3: 16 bytes, a next pointer and the key.",
+      "Link 3: bucket 3 was empty, so 3 goes to the front of the whole list.",
+      "hash(12) = 12, and 12 % 5 = 2. Bucket 2 holds 7 and 42: a collision, so compare.",
+      "12 ≠ 7. The next node is still in this bucket, so compare again.",
+      "12 ≠ 42, and that was the last key in the bucket: 12 is new.",
+      "Allocate a node for 12: 16 bytes, a next pointer and the key.",
+      "Link 12: 12 goes to the front of bucket 2, before 7 and 42.",
+      "hash(30) = 30, and 30 % 5 = 0. Bucket 0 is empty, so there is nothing to compare.",
+      "Allocate a node for 30: 16 bytes, a next pointer and the key.",
+      "6 keys in 5 buckets would pass max_load_factor 1: rehash to 11 buckets, the first prime at least twice 5.",
+      "Allocate the new array of 11 buckets (88 bytes), all empty.",
+      "Relink 3: 3 % 11 = 3, and bucket 3 was empty, so 3 goes to the front of the new list.",
+      "Relink 19: 19 % 11 = 8, and bucket 8 was empty, so 19 goes to the front of the new list.",
+      "Relink 12: 12 % 11 = 1, and bucket 1 was empty, so 12 goes to the front of the new list.",
+      "Relink 7: 7 % 11 = 7, and bucket 7 was empty, so 7 goes to the front of the new list.",
+      "Relink 42: 42 % 11 = 9, and bucket 9 was empty, so 42 goes to the front of the new list.",
+      "Free the old array (40 bytes). Every key is in its new bucket, and s now uses the new array.",
+      "Link 30. With 11 buckets, 30 % 11 = 8, so 30 goes to the front of bucket 8, before 19.",
+    ]);
+  });
+
+  it("stops Next interesting at each comparison and at the rehash", () => {
+    expect(events.flatMap((e, i) => (visual.interesting(e) ? [i + 1] : []))).toEqual([
+      7, 17, 18, 23,
+    ]);
+  });
+});
+
+describe("hash set cost", () => {
+  it("charges the rehash to the insert that caused it", () => {
+    const table = cost(events, events.length);
+    expect(table.columns).toEqual([
+      "comparisons",
+      "allocations",
+      "bytes allocated",
+      "nodes relinked",
+    ]);
+    expect(table.rows).toEqual([
+      { operation: "s(5)", counts: [0, 1, 40, 0] },
+      { operation: "insert(42)", counts: [0, 1, 16, 0] },
+      { operation: "insert(7)", counts: [1, 1, 16, 0] },
+      { operation: "insert(19)", counts: [0, 1, 16, 0] },
+      { operation: "insert(3)", counts: [0, 1, 16, 0] },
+      { operation: "insert(12)", counts: [2, 1, 16, 0] },
+      { operation: "insert(30)", counts: [0, 2, 104, 5] },
+    ]);
+    expect(table.current).toBe(6);
+    expect(cost(events, 0)).toEqual({ columns: table.columns, rows: [], current: undefined });
+  });
+
+  it("counts only what happened up to the step", () => {
+    expect(cost(events, 27).rows.at(-1)).toEqual({
+      operation: "insert(30)",
+      counts: [0, 2, 104, 3],
+    });
+    expect(counters(events, 27)).toEqual([
+      { name: "comparisons", value: 3 },
+      { name: "allocations", value: 8 },
+      { name: "heap in use", value: 224, unit: "B" },
+      { name: "nodes relinked", value: 3 },
+    ]);
+    // Freeing the 5-bucket array gives back its 40 bytes: 88 + 6 × 16 = 184.
+    expect(counters(events, events.length)[2]).toEqual({
+      name: "heap in use",
+      value: 184,
+      unit: "B",
+    });
+  });
+});
+
+describe("hash set views", () => {
+  it("keeps the same frame at every step, so nothing seems to move", () => {
+    for (const scene of [conceptScene, memoryScene]) {
+      const frames = new Set(
+        Array.from({ length: events.length + 1 }, (_, step) =>
+          JSON.stringify(sceneBounds(scene(events, step))),
+        ),
+      );
+      expect(frames.size).toBe(1);
+    }
+  });
+
+  it("moves a relinked key from its old bucket to its new one in the Concept view", () => {
+    const at = (step: number, key: string) =>
+      conceptScene(events, step).nodes?.find((n) => n.key === key)?.rect;
+    // Node 6 holds 12: under old bucket 2 before its relink, under new bucket 1 after it.
+    const before = at(26, "n6");
+    const after = at(27, "n6");
+    expect(before).toBeDefined();
+    expect(after?.y).toBeGreaterThan(before?.y ?? Number.POSITIVE_INFINITY);
+    expect(conceptScene(events, 27).regions?.map((r) => r.label.text)).toEqual([
+      "old array: 5 buckets",
+      "new array: 11 buckets",
+    ]);
+  });
+
+  it("draws the object, the arrays and the list with the model's byte sizes", () => {
+    const scene = memoryScene(events, events.length);
+    expect(scene.regions?.map((r) => r.label.text)).toEqual([
+      "stack: s, 56 B",
+      "heap: nodes of 16 B",
+      "block 8: 88 B",
+    ]);
+    const header = scene.nodes?.find((n) => n.key === "s");
+    expect(header?.fields.map((f) => [f.name.text, f.value.text])).toEqual([
+      ["_M_buckets", ""],
+      ["_M_single_bucket", "⌀"],
+      ["_M_bucket_count", "11"],
+      ["_M_before_begin", ""],
+      ["_M_element_count", "6"],
+    ]);
+    // The list in list order, left to right.
+    const list = (scene.nodes ?? []).filter((n) => n.key !== "s");
+    expect(
+      [...list].sort((a, b) => a.rect.x - b.rect.x).map((n) => n.fields[0]?.value.text),
+    ).toEqual(["42", "7", "12", "30", "19", "3"]);
+  });
+
+  it("aims a bucket at the node before its first key, or at _M_before_begin", () => {
+    const scene = memoryScene(events, events.length);
+    const tip = (key: string) => scene.pointers?.find((p) => p.key === key)?.head[0];
+    const rect = (key: string) => scene.nodes?.find((n) => n.key === key)?.rect;
+    const on = (
+      p: { x: number; y: number } | undefined,
+      r: { x: number; y: number; width: number; height: number } | undefined,
+    ) =>
+      p !== undefined &&
+      r !== undefined &&
+      p.x >= r.x - 0.01 &&
+      p.x <= r.x + r.width + 0.01 &&
+      p.y >= r.y - 0.01 &&
+      p.y <= r.y + r.height + 0.01;
+    // Bucket 8 (30, 19) points at node 6, which holds 12; bucket 9 (42) at the header's slot.
+    expect(on(tip("t8-8.head"), rect("n6"))).toBe(true);
+    const slot = scene.nodes?.find((n) => n.key === "s")?.fields[3]?.slot;
+    expect(on(tip("t8-9.head"), slot)).toBe(true);
+  });
+
+  it("marks the header's fields only when the step writes them", () => {
+    const roles = (step: number) =>
+      memoryScene(events, step)
+        .nodes?.find((n) => n.key === "s")
+        ?.fields.map((f) => f.role);
+    // Step 30 frees the old array: s switches to 11 buckets.
+    expect(roles(30)).toEqual(["changed", "neutral", "changed", "neutral", "neutral"]);
+    // Step 31 links 30 in the middle of the list: only the count changes.
+    expect(roles(31)).toEqual(["neutral", "neutral", "neutral", "neutral", "changed"]);
+  });
+});

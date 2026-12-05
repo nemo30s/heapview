@@ -74,7 +74,7 @@ const margin = 4;
         style:stroke={css.stroke}
         stroke-width={css.strokeWidth}
       />
-      {#each n.fields as f (f.name.text)}
+      {#each n.fields as f, i (i)}
         {@const slot = roleCss(f.role)}
         <Text label={f.name} origin={n.rect} fill={css.text} />
         <rect
