@@ -54,8 +54,10 @@ Add the updated images to the pull request and say what changed in the picture.
 
 The end-to-end tests in `site/e2e/` load every built page in Chromium: they check it against
 WCAG 2.2 AA with axe in both themes, test the header, search, skip link and theme toggle from the
-keyboard, and compare the home page with its baselines in both themes. With Docker running and the
-wasm preset built:
+keyboard, and compare the home page with its baselines in both themes. They also hold every
+reader page to the performance budget in `site/e2e/budget.spec.ts`: the gzipped bytes of HTML,
+CSS, JavaScript, fonts and WebAssembly it loads before the reader does anything. Raise a number
+only with a reason in the pull request. With Docker running and the wasm preset built:
 
 ```sh
 tools/e2e.sh                      # run them

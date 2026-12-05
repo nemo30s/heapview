@@ -80,7 +80,7 @@ jobs:
           path: site/.vitest-attachments
 
   e2e:
-    name: End-to-end and accessibility tests in Chromium
+    name: End-to-end, accessibility and performance budget tests in Chromium
     needs: wasm
     runs-on: ubuntu-26.04
     container: mcr.microsoft.com/playwright:v1.65.2-noble

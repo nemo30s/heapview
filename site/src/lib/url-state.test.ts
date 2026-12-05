@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { readUrlState, writeUrlState } from "./url-state";
+import { readUrlState, stateHref, writeUrlState } from "./url-state";
 
 const read = (query: string) => readUrlState(new URLSearchParams(query), ["concept", "memory"]);
 
@@ -31,6 +31,21 @@ describe("URL state", () => {
   it("leaves step 0 and missing fields out", () => {
     expect(writeUrlState(new URLSearchParams("view=memory&step=4"), { step: 0 }).toString()).toBe(
       "",
+    );
+  });
+});
+
+describe("state address", () => {
+  it("keeps the path and the fragment", () => {
+    const params = new URLSearchParams("step=5");
+    expect(stateHref({ pathname: "/heapview/ds/vector/", hash: "#content" }, params)).toBe(
+      "/heapview/ds/vector/?step=5#content",
+    );
+  });
+
+  it("leaves out an empty query", () => {
+    expect(stateHref({ pathname: "/heapview/ds/vector/", hash: "" }, new URLSearchParams())).toBe(
+      "/heapview/ds/vector/",
     );
   });
 });

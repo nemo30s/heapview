@@ -2,7 +2,7 @@
 import type { TopicVisual } from "@heapview/content/types";
 import { onMount } from "svelte";
 import { type Heapview, loadHeapview, type RunResult } from "../../lib/heapview";
-import { readUrlState, writeUrlState } from "../../lib/url-state";
+import { readUrlState, stateHref, writeUrlState } from "../../lib/url-state";
 import Player from "./Player.svelte";
 
 interface Props {
@@ -35,7 +35,7 @@ function writeUrl() {
     ...(run.input === visual.defaultInput ? {} : { input: run.input }),
     step,
   });
-  history.replaceState(history.state, "", `${window.location.pathname}?${params}`);
+  history.replaceState(history.state, "", stateHref(window.location, params));
 }
 
 function execute(atStep: number) {
