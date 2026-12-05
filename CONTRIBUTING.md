@@ -27,7 +27,12 @@ cmake --workflow --preset debug      # configure, build, test
 cmake --workflow --preset sanitize   # the same under AddressSanitizer and UndefinedBehaviorSanitizer
 git ls-files '*.cpp' '*.hpp' | xargs clang-format -i
 git ls-files '*.cpp' | xargs clang-tidy -p build/debug
+cmake --workflow --preset wasm       # needs Emscripten 7.0.1 (emsdk activated, so EMSDK is set)
 ```
+
+The `wasm` preset writes `heapview.mjs` and `heapview.wasm` to `site/public/wasm/`, which the site
+loads at runtime. Without them the site still builds, and the WebAssembly tests are skipped locally;
+CI sets `HV_REQUIRE_WASM=1` so they always run there.
 
 Trace snapshots in `*/tests/snapshots/` are written by the C++ tests and validated against
 `trace.schema.json` by the TypeScript tests. After an intended change to emitted events, rerun the
