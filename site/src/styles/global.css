@@ -1,0 +1,146 @@
+/* Near-monochrome interface: the only colour on screen belongs to the state colours in visuals. */
+:root {
+  color-scheme: light dark;
+  --fg: #1a1a1a;
+  --fg-muted: #5c5c5c;
+  --bg: #ffffff;
+  --bg-subtle: #f5f5f5;
+  --border: #d4d4d4;
+  --link: #1a1a1a;
+  --font-sans: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --font-mono: ui-monospace, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace;
+  --radius: 3px;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --fg: #e6e6e6;
+    --fg-muted: #a3a3a3;
+    --bg: #141414;
+    --bg-subtle: #1e1e1e;
+    --border: #3a3a3a;
+    --link: #e6e6e6;
+  }
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html {
+  font: 15px / 1.5 var(--font-sans);
+  color: var(--fg);
+  background: var(--bg);
+}
+
+body {
+  max-width: 64rem;
+  margin: 0 auto;
+  padding: 0 1rem;
+}
+
+h1,
+h2,
+h3 {
+  line-height: 1.25;
+  margin: 1.5rem 0 0.5rem;
+}
+
+h1 {
+  font-size: 1.5rem;
+}
+
+h2 {
+  font-size: 1.15rem;
+  padding-bottom: 0.25rem;
+  border-bottom: 1px solid var(--border);
+}
+
+h3 {
+  font-size: 1rem;
+}
+
+a {
+  color: var(--link);
+  text-underline-offset: 2px;
+}
+
+code,
+kbd,
+pre,
+.mono {
+  font-family: var(--font-mono);
+  font-size: 0.9em;
+}
+
+code {
+  padding: 0 0.2em;
+  background: var(--bg-subtle);
+  border-radius: var(--radius);
+}
+
+table {
+  border-collapse: collapse;
+  margin: 0.5rem 0 1rem;
+}
+
+th,
+td {
+  padding: 0.25rem 0.75rem 0.25rem 0;
+  border-bottom: 1px solid var(--border);
+  text-align: left;
+  vertical-align: top;
+}
+
+th {
+  font-weight: 600;
+}
+
+.muted {
+  color: var(--fg-muted);
+}
+
+.site-header,
+.site-footer {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0.75rem 0;
+}
+
+.site-header {
+  border-bottom: 1px solid var(--border);
+}
+
+.site-header .home {
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.site-footer {
+  margin-top: 3rem;
+  border-top: 1px solid var(--border);
+  font-size: 0.875rem;
+}
+
+.inline-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin: 1rem 0 0;
+  padding: 0;
+  list-style: none;
+  font-size: 0.875rem;
+}
+
+.inline-list li + li::before {
+  content: var(--separator, "/");
+  margin-right: 0.5rem;
+  color: var(--fg-muted);
+}
+
+.placeholder {
+  padding: 1rem;
+  border: 1px dashed var(--border);
+  border-radius: var(--radius);
+}

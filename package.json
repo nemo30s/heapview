@@ -9,6 +9,9 @@
     "node": "26.14.0"
   },
   "scripts": {
+    "dev": "pnpm --filter @heapview/site dev",
+    "build": "pnpm --recursive --if-present run build",
+    "test": "pnpm --recursive --if-present run test",
     "lint": "biome ci .",
     "format": "biome check --write .",
     "typecheck": "pnpm --recursive --if-present run typecheck"

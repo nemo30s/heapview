@@ -1,0 +1,22 @@
+id: vector
+title: Vector
+summary: A growable array that keeps its elements in one contiguous heap block.
+category: data-structures
+cpp: { type: "std::vector<T>", header: "<vector>" }
+complexity:
+  access: { avg: "O(1)", worst: "O(1)" }
+  push_back: { avg: "O(1) amortized", worst: "O(n)" }
+  insert: { avg: "O(n)", worst: "O(n)" }
+  erase: { avg: "O(n)", worst: "O(n)" }
+properties: { ordered: false, pointer_stable: false, contiguous: true }
+related: []
+compare: []
+problems: []
+sources:
+  - title: "cppreference: std::vector"
+    url: https://en.cppreference.com/w/cpp/container/vector
+  - title: "cppreference: std::vector::push_back"
+    url: https://en.cppreference.com/w/cpp/container/vector/push_back
+  - title: "C++ draft standard: [vector]"
+    url: https://eel.is/c++draft/vector
+reviewed: 2026-12-05

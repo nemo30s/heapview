@@ -6,6 +6,8 @@ Each topic page has a visual you understand at a glance, the C++ that drives it,
 and bytes. Byte counts are for x86-64, libstdc++ 16 and glibc malloc, and every claim links to its
 source.
 
+Live at <https://nemo30s.github.io/heapview/>.
+
 **Status:** pre-release. v0.1 (vector, hash set, binary heap, binary search) is tracked in the
 [v0.1 milestone](https://github.com/nemo30s/heapview/milestone/1).
 
@@ -17,7 +19,7 @@ Requires Node 26 (see `.node-version`) and pnpm 12.
 git clone https://github.com/nemo30s/heapview.git
 cd heapview
 pnpm install
-pnpm lint && pnpm typecheck
+pnpm dev    # http://localhost:4321/heapview/
 ```
 
 ## How it works
