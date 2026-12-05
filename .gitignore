@@ -1,0 +1,9 @@
+node_modules/
+dist/
+build/
+.astro/
+coverage/
+test-results/
+playwright-report/
+*.tsbuildinfo
+.DS_Store
