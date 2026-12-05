@@ -1,0 +1,774 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Hash set · Heapview (design prototype)</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23FBF8F1'/%3E%3Cpath d='M16 8.5 9 19M16 8.5 23 19' stroke='%231E1B16' stroke-width='2' stroke-linecap='round'/%3E%3Ccircle cx='16' cy='8' r='3.6' fill='%231E1B16'/%3E%3Crect x='4.5' y='19' width='8' height='8' fill='%23FBF8F1' stroke='%231E1B16' stroke-width='1.8'/%3E%3Crect x='12.5' y='19' width='7' height='8' fill='%23D2582A' stroke='%231E1B16' stroke-width='1.8'/%3E%3Crect x='19.5' y='19' width='8' height='8' fill='%23FBF8F1' stroke='%231E1B16' stroke-width='1.8'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;1,6..72,400&family=Schibsted+Grotesk:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+/* Paper: a well-printed textbook. Serif headings, fountain-pen blue, pencil vermilion. */
+:root {
+  --bg: #F5F0E6; --surface: #FBF8F1; --sunk: #EDE6D8; --ink: #1E1B16; --ink-2: #5A5347; --ink-3: #6B6459; --line: #E2D9C8; --line-2: #CFC4AE;
+  --act-fill: #E3E9F7; --act-line: #2E4C9E; --act-ink: #213A7D;
+  --chg-fill: #FBE3D3; --chg-line: #D2582A; --chg-ink: #8E3412;
+  --done-fill: #E2EDD8; --done-line: #4D7B36; --done-ink: #335424;
+  --shadow: 0 1px 0 rgba(60,40,10,.05), 0 10px 30px rgba(60,40,10,.06);
+  --r: 10px; --r-sm: 7px;
+  --sans: "Schibsted Grotesk", system-ui, sans-serif; --mono: "IBM Plex Mono", ui-monospace, monospace;
+  --display: "Newsreader", Georgia, serif; --display-weight: 500; --base: 17px;
+  --stage-bg: radial-gradient(circle, var(--line) 1.1px, transparent 1.4px) 0 0 / 24px 24px;
+  color-scheme: light;
+}
+[data-theme="dark"] {
+  --bg: #15120E; --surface: #1D1914; --sunk: #241F19; --ink: #EFE8DA; --ink-2: #B4AA98; --ink-3: #918776; --line: #2E2820; --line-2: #423A2F;
+  --act-fill: #1C2747; --act-line: #7E9BEA; --act-ink: #C5D2FA;
+  --chg-fill: #3A1F12; --chg-line: #F08A55; --chg-ink: #FFC4A3;
+  --done-fill: #1D2C16; --done-line: #8DBF6E; --done-ink: #C9E8B5;
+  --shadow: 0 1px 2px rgba(0,0,0,.35), 0 10px 32px rgba(0,0,0,.3);
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+html { -webkit-font-smoothing: antialiased; }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 400 var(--base)/1.65 var(--sans); transition: background .25s, color .25s; }
+a { color: inherit; }
+code, .mono { font-family: var(--mono); font-size: .9em; }
+button { font: inherit; color: inherit; }
+.wrap { max-width: 1180px; margin: 0 auto; padding: 0 28px; }
+
+.top { position: sticky; top: 0; z-index: 10; background: color-mix(in srgb, var(--bg) 88%, transparent); backdrop-filter: saturate(1.4) blur(10px); border-bottom: 1px solid var(--line); }
+.top .wrap { display: flex; align-items: center; gap: 28px; height: 60px; }
+.brand { display: flex; align-items: center; gap: 10px; font-weight: 600; font-size: 17px; letter-spacing: -.01em; text-decoration: none; }
+.brand .logo path { stroke: var(--ink); stroke-width: 2; stroke-linecap: round; fill: none; }
+.brand .logo circle { fill: var(--ink); }
+.brand .logo rect { fill: var(--surface); stroke: var(--ink); stroke-width: 1.8; }
+.brand .logo rect.on { fill: var(--chg-line); }
+.brand .word { font-family: var(--display); font-size: 23px; font-weight: 500; letter-spacing: -.015em; }
+.brand .word i { font-style: italic; }
+.nav { display: flex; gap: 22px; font-size: 15px; color: var(--ink-2); }
+.nav a { text-decoration: none; } .nav a:hover { color: var(--ink); }
+.search { margin-left: auto; display: flex; align-items: center; gap: 10px; width: 280px; height: 36px; padding: 0 10px 0 12px; border: 1px solid var(--line); border-radius: var(--r-sm); background: var(--surface); color: var(--ink-3); font-size: 14px; }
+.search kbd, kbd { font-family: var(--mono); font-size: 11.5px; color: var(--ink-2); border: 1px solid var(--line); border-bottom-width: 2px; border-radius: 6px; padding: 1px 6px; background: var(--surface); }
+.search kbd { margin-left: auto; }
+.icon-btn { width: 36px; height: 36px; display: grid; place-items: center; border: 1px solid var(--line); border-radius: var(--r-sm); background: var(--surface); cursor: pointer; color: var(--ink-2); }
+.icon-btn:hover { color: var(--ink); border-color: var(--line-2); }
+.proto { font-size: 12px; color: var(--chg-ink); background: var(--chg-fill); border-radius: 999px; padding: 2px 10px; white-space: nowrap; }
+
+.hero { padding: 56px 0 28px; }
+.crumbs { font-size: 14px; color: var(--ink-3); margin-bottom: 14px; }
+.crumbs a { text-decoration: none; } .crumbs a:hover { color: var(--ink); }
+h1 { font-size: 58px; line-height: 1.05; letter-spacing: -.025em; font-weight: 600; margin: 0; }
+.lede { font-family: var(--display); font-style: italic; font-size: 24px; line-height: 1.45; color: var(--ink-2); max-width: 680px; margin: 14px 0 22px; letter-spacing: -.01em; }
+.chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.chip { display: inline-flex; align-items: center; gap: 6px; height: 30px; padding: 0 12px; border-radius: 999px; background: var(--surface); border: 1px solid var(--line); font-size: 13.5px; color: var(--ink-2); }
+.chip b { color: var(--ink); font-weight: 500; }
+
+.eyebrow { font-size: 13px; font-weight: 500; letter-spacing: .06em; text-transform: uppercase; color: var(--ink-3); margin: 0 0 6px; }
+h2 { font-size: 32px; letter-spacing: -.01em; line-height: 1.15; font-weight: 600; margin: 0 0 8px; }
+.sub { color: var(--ink-2); margin: 0 0 26px; max-width: 640px; }
+
+.story { display: grid; grid-template-columns: minmax(0, 400px) minmax(0, 1fr); gap: 56px; padding: 40px 0 72px; }
+.chapters { display: flex; flex-direction: column; gap: 28vh; padding: 8vh 0 30vh; }
+.chapter { cursor: pointer; padding: 22px 24px; border-radius: var(--r); border: 1px solid transparent; transition: background .3s, border-color .3s, opacity .3s; opacity: .45; }
+.chapter.on { opacity: 1; background: var(--surface); border-color: var(--line); box-shadow: var(--shadow); }
+.chapter .n { font: 500 13px var(--mono); color: var(--ink-3); }
+.chapter.on .n { color: var(--act-ink); }
+.chapter h3 { font-size: 22px; letter-spacing: -.01em; margin: 4px 0 8px; font-weight: 600; }
+.chapter p { margin: 0; color: var(--ink-2); }
+.chapter pre { margin: 14px 0 0; font: 14px/1.5 var(--mono); background: var(--sunk); border-radius: var(--r-sm); padding: 10px 12px; color: var(--ink); white-space: pre-wrap; }
+.chapter pre i { font-style: normal; color: var(--ink-3); }
+.pin { position: sticky; top: 92px; align-self: start; }
+.card { background: var(--surface); border: 1px solid var(--line); border-radius: var(--r); box-shadow: var(--shadow); }
+.stage-story { height: min(62vh, 560px); display: block; width: 100%; }
+.pin .foot { display: flex; align-items: center; gap: 14px; padding: 14px 20px; border-top: 1px solid var(--line); font-size: 15px; color: var(--ink-2); min-height: 64px; }
+.pin .foot .cap { flex: 1; }
+
+.explore { padding: 64px 0 40px; border-top: 1px solid var(--line); }
+.player { overflow: hidden; }
+.toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 14px 18px; border-bottom: 1px solid var(--line); }
+.field { display: flex; align-items: center; gap: 8px; height: 38px; padding: 0 4px 0 12px; border: 1px solid var(--line-2); border-radius: var(--r-sm); background: var(--bg); min-width: 320px; flex: 1; max-width: 460px; }
+.field span { font: 14px var(--mono); color: var(--ink-3); white-space: nowrap; }
+.field input { flex: 1; border: 0; outline: 0; background: transparent; font: 14px var(--mono); color: var(--ink); min-width: 0; }
+.field:focus-within { border-color: var(--act-line); box-shadow: 0 0 0 3px color-mix(in srgb, var(--act-line) 22%, transparent); }
+.btn { height: 32px; padding: 0 14px; border-radius: 8px; border: 1px solid var(--line-2); background: var(--surface); cursor: pointer; font-size: 14px; font-weight: 500; }
+.btn.primary { background: var(--ink); color: var(--bg); border-color: var(--ink); }
+.btn:hover { border-color: var(--ink-3); }
+.presets { display: flex; gap: 6px; flex-wrap: wrap; }
+.preset { height: 30px; padding: 0 12px; border-radius: 999px; border: 1px solid var(--line); background: transparent; cursor: pointer; font-size: 13.5px; color: var(--ink-2); }
+.preset:hover, .preset.on { color: var(--ink); border-color: var(--line-2); background: var(--sunk); }
+.err { color: #D23B3B; font-size: 13px; width: 100%; margin: -2px 0 0; }
+.body { display: grid; grid-template-columns: minmax(0, 1fr) 340px; }
+.stage-wrap { position: relative; border-right: 1px solid var(--line); }
+.stage-explore { width: 100%; height: 470px; display: block; }
+.views { position: absolute; top: 14px; left: 16px; display: flex; gap: 2px; background: var(--sunk); border-radius: 9px; padding: 3px; font-size: 13.5px; }
+.views button { border: 0; background: transparent; padding: 4px 12px; border-radius: 7px; cursor: pointer; color: var(--ink-2); }
+.views button.on { background: var(--surface); color: var(--ink); box-shadow: 0 1px 2px rgba(0,0,0,.08); }
+.code { display: flex; flex-direction: column; min-width: 0; }
+.tabs { display: flex; gap: 18px; padding: 0 18px; border-bottom: 1px solid var(--line); font-size: 14px; }
+.tabs button { border: 0; background: none; padding: 13px 0 11px; cursor: pointer; color: var(--ink-3); border-bottom: 2px solid transparent; }
+.tabs button.on { color: var(--ink); border-color: var(--ink); }
+.lines { list-style: none; margin: 0; padding: 12px 0; font: 14px/1.85 var(--mono); counter-reset: ln; overflow-x: auto; }
+.lines li { counter-increment: ln; padding: 0 16px 0 0; white-space: pre; color: var(--ink-2); transition: background .25s, color .25s; }
+.lines li::before { content: counter(ln); display: inline-block; width: 40px; text-align: right; padding-right: 14px; color: var(--ink-3); opacity: .6; }
+.lines li.on { background: var(--act-fill); color: var(--act-ink); box-shadow: inset 3px 0 0 var(--act-line); }
+.lines li.past { color: var(--ink-3); }
+.note { margin: auto 18px 16px; font-size: 12.5px; color: var(--ink-3); }
+.caption { padding: 20px 24px 6px; font-size: 19px; line-height: 1.5; letter-spacing: -.01em; min-height: 82px; border-top: 1px solid var(--line); }
+.caption b, .pin .cap b { font-family: var(--mono); font-weight: 500; font-size: .92em; }
+.caption em, .pin .cap em { font-style: normal; color: var(--chg-ink); background: var(--chg-fill); padding: 0 5px; border-radius: 5px; }
+.timeline { padding: 8px 24px 0; }
+.track { position: relative; height: 34px; }
+.track input { position: absolute; inset: 6px 0 auto; width: 100%; margin: 0; -webkit-appearance: none; appearance: none; background: transparent; height: 18px; cursor: pointer; }
+.track input::-webkit-slider-runnable-track { height: 6px; border-radius: 3px; background: linear-gradient(to right, var(--act-line) var(--p, 0%), var(--line) var(--p, 0%)); }
+.track input::-moz-range-track { height: 6px; border-radius: 3px; background: linear-gradient(to right, var(--act-line) var(--p, 0%), var(--line) var(--p, 0%)); }
+.track input::-webkit-slider-thumb { -webkit-appearance: none; width: 18px; height: 18px; margin-top: -6px; border-radius: 50%; background: var(--surface); border: 2px solid var(--act-line); box-shadow: 0 1px 3px rgba(0,0,0,.2); }
+.track input::-moz-range-thumb { width: 14px; height: 14px; border-radius: 50%; background: var(--surface); border: 2px solid var(--act-line); }
+.marks { position: absolute; left: 9px; right: 9px; top: 26px; height: 22px; }
+.mark { position: absolute; transform: translateX(-50%); font-size: 12px; color: var(--ink-3); background: none; border: 0; padding: 0; cursor: pointer; white-space: nowrap; }
+.mark::before { content: ""; display: block; width: 6px; height: 6px; border-radius: 50%; background: var(--chg-line); margin: 0 auto 2px; }
+.mark.rehash { color: var(--chg-ink); font-weight: 500; }
+.mark:hover { color: var(--ink); }
+.controls { display: flex; align-items: center; gap: 8px; padding: 22px 24px 20px; flex-wrap: wrap; }
+.round { width: 40px; height: 40px; border-radius: 50%; border: 1px solid var(--line-2); background: var(--surface); display: grid; place-items: center; cursor: pointer; }
+.round.play { width: 48px; height: 48px; background: var(--ink); color: var(--bg); border-color: var(--ink); }
+.round:hover { border-color: var(--ink-3); }
+.count { font: 14px var(--mono); color: var(--ink-2); margin-left: 8px; }
+.stats { margin-left: auto; display: flex; gap: 22px; font-size: 13.5px; color: var(--ink-3); align-items: center; }
+.stats b { display: block; font: 500 17px var(--mono); color: var(--ink); }
+.meter { width: 120px; }
+.meter .bar { height: 6px; border-radius: 3px; background: var(--line); margin-top: 7px; overflow: hidden; }
+.meter .bar i { display: block; height: 100%; background: var(--act-line); border-radius: 3px; transition: width .4s, background .3s; }
+.meter.full .bar i { background: var(--chg-line); }
+.keys { padding: 0 24px 18px; font-size: 13px; color: var(--ink-3); }
+
+.details { padding: 64px 0 40px; }
+.facts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; margin-bottom: 40px; }
+.fact { padding: 22px 24px; }
+.fact .k { font-size: 14px; color: var(--ink-3); margin-bottom: 6px; }
+.fact .v { font-size: 26px; font-weight: 600; letter-spacing: -.02em; }
+.fact .v small { font-size: 15px; font-weight: 400; color: var(--ink-2); letter-spacing: 0; }
+.fact p { margin: 8px 0 0; font-size: 15px; color: var(--ink-2); line-height: 1.55; }
+.two { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 48px; }
+.two h3 { font-size: 20px; letter-spacing: -.015em; margin: 0 0 12px; font-weight: 600; }
+.two ul { margin: 0; padding-left: 20px; color: var(--ink-2); }
+.two li { margin-bottom: 10px; }
+.sources a { display: flex; justify-content: space-between; gap: 12px; padding: 12px 0; border-bottom: 1px solid var(--line); text-decoration: none; color: var(--ink-2); font-size: 15px; }
+.sources a:hover { color: var(--ink); }
+footer { border-top: 1px solid var(--line); padding: 28px 0 48px; color: var(--ink-3); font-size: 14px; }
+footer .wrap { display: flex; gap: 24px; }
+
+svg.stage text { font-family: var(--mono); }
+svg.stage { background: var(--stage-bg); }
+.node .shade { fill: var(--line-2); stroke: none; }
+.active .shade { fill: color-mix(in srgb, var(--act-line) 40%, transparent); }
+.changed .shade { fill: color-mix(in srgb, var(--chg-line) 45%, transparent); }
+.done .shade { fill: color-mix(in srgb, var(--done-line) 40%, transparent); }
+.node.incoming .shade { fill: none; }
+.label.note text { font-family: var(--display); font-style: italic; font-size: 16px; fill: var(--ink-2); }
+svg.stage g.node:hover rect:not(.shade), svg.stage g.bucket:hover rect { stroke-width: 2.4; }
+.tip { position: absolute; z-index: 5; pointer-events: none; min-width: 230px; background: var(--surface); border: 1px solid var(--line-2); border-radius: var(--r-sm); box-shadow: var(--shadow); padding: 10px 12px 11px; font-size: 13.5px; line-height: 1.45; color: var(--ink-2); opacity: 0; transform: translateY(4px); transition: opacity .15s, transform .15s; }
+.tip.on { opacity: 1; transform: none; }
+.tip b { color: var(--ink); font-weight: 500; }
+.tip .bytes { display: flex; gap: 0; margin: 8px 0 6px; }
+.tip .bytes i { width: 12px; height: 14px; border: 1px solid var(--ink-2); margin-left: -1px; background: var(--surface); }
+.tip .bytes i.p { background: var(--act-fill); }
+.tip .bytes i.v { background: var(--chg-fill); }
+.tip .bytes i.pad { background: repeating-linear-gradient(45deg, transparent 0 3px, var(--line-2) 3px 4px); }
+.tip .legend { display: flex; gap: 12px; font-size: 12px; color: var(--ink-3); }
+.tip .legend span::before { content: ""; display: inline-block; width: 9px; height: 9px; margin-right: 5px; border: 1px solid var(--ink-2); vertical-align: -1px; }
+.tip .legend .p::before { background: var(--act-fill); } .tip .legend .v::before { background: var(--chg-fill); }
+.tip .legend .pad::before { background: repeating-linear-gradient(45deg, transparent 0 2px, var(--line-2) 2px 3px); }
+.pin .card { position: relative; }
+.bucket rect { fill: var(--surface); stroke: var(--ink-2); stroke-width: 1.4; transition: fill .3s, stroke .3s; }
+.bucket .idx { fill: var(--ink-3); font-size: 11px; text-anchor: middle; }
+.bucket .nil { fill: var(--ink-3); font-size: 14px; text-anchor: middle; }
+.bucket .dot { fill: var(--ink-2); }
+.bucket.stale rect { stroke-dasharray: 4 3; fill: transparent; }
+.node rect { fill: var(--surface); stroke: var(--ink-2); stroke-width: 1.4; transition: fill .3s, stroke .3s; }
+.node text { fill: var(--ink); font-size: 15px; font-weight: 500; text-anchor: middle; transition: fill .3s; }
+.active rect { fill: var(--act-fill); stroke: var(--act-line); stroke-width: 2.2; }
+.active text { fill: var(--act-ink); }
+.changed rect { fill: var(--chg-fill); stroke: var(--chg-line); stroke-width: 2.2; }
+.changed text { fill: var(--chg-ink); }
+.done rect { fill: var(--done-fill); stroke: var(--done-line); }
+.done text { fill: var(--done-ink); }
+.node.incoming rect { fill: var(--surface); stroke: var(--act-line); stroke-dasharray: 5 4; stroke-width: 1.8; }
+.node.incoming text { fill: var(--act-ink); }
+.label text { fill: var(--ink-3); font-size: 12.5px; }
+.label.tag text { fill: var(--act-ink); font-size: 13px; font-weight: 500; }
+.label.tag.dup text { fill: var(--done-ink); }
+.edge { fill: none; stroke: var(--ink-2); stroke-width: 1.5; stroke-linecap: round; }
+.edge.dashed { stroke: var(--act-line); stroke-dasharray: 4 4; }
+.edge.stale { stroke-dasharray: 3 3; }
+#ah path { fill: var(--ink-3); } #ahd path { fill: var(--act-line); }
+
+@media (max-width: 960px) {
+  .nav, .search { display: none; }
+  h1 { font-size: 40px; } .lede { font-size: 19px; }
+  .story { grid-template-columns: 1fr; gap: 0; }
+  .pin { top: 64px; order: -1; z-index: 2; }
+  .stage-story { height: 38vh; }
+  .chapters { gap: 30vh; padding-top: 6vh; }
+  .body { grid-template-columns: 1fr; }
+  .stage-wrap { border-right: 0; border-bottom: 1px solid var(--line); }
+  .stage-explore { height: 360px; }
+  .facts, .two { grid-template-columns: 1fr; }
+  .stats { margin-left: 0; width: 100%; }
+}
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+h1, h2, .chapter h3, .two h3, .fact .v { font-family: var(--display); font-weight: var(--display-weight); }
+</style>
+</head>
+<body>
+<header class="top">
+  <div class="wrap">
+    <a class="brand" href="#" aria-label="Heapview home">
+      <svg class="logo" width="30" height="30" viewBox="0 0 32 32" aria-hidden="true"><path d="M16 8.5 9 19M16 8.5 23 19"/><circle cx="16" cy="8" r="3.6"/><rect x="4.5" y="19" width="8" height="8"/><rect class="on" x="12.5" y="19" width="7" height="8"/><rect x="19.5" y="19" width="8" height="8"/></svg>
+      <span class="word">heap<i>view</i></span>
+    </a>
+    <nav class="nav"><a href="#">Data structures</a><a href="#">Algorithms</a><a href="#">Concepts</a></nav>
+    <div class="search"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>Search topics<kbd>⌘K</kbd></div>
+    <span class="proto">Design prototype</span>
+    <button class="icon-btn" id="sound" aria-label="Sound" aria-pressed="false" title="Sound effects (off)"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 9h4l5-4v14l-5-4H4z"/><path id="sound-waves" d="M17 9l4 6M21 9l-4 6"/></svg></button>
+    <button class="icon-btn" id="theme" aria-label="Switch theme"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3a9 9 0 1 0 9 9 7 7 0 0 1-9-9z"/></svg></button>
+  </div>
+</header>
+
+<main>
+  <section class="wrap hero">
+    <div class="crumbs"><a href="#">Data structures</a> &nbsp;/&nbsp; Hash set</div>
+    <h1>Hash set</h1>
+    <p class="lede">Finds any key in about one step, by working out which bucket it belongs in instead of searching for it.</p>
+    <div class="chips">
+      <span class="chip mono">std::unordered_set&lt;Key&gt;</span>
+      <span class="chip mono">#include &lt;unordered_set&gt;</span>
+      <span class="chip">Lookup <b>O(1)</b> on average</span>
+      <span class="chip">Keys come out in <b>no fixed order</b></span>
+    </div>
+  </section>
+
+  <section class="wrap story" aria-label="How it works, step by step">
+    <div class="chapters" id="chapters">
+      <article class="chapter" data-ch="0">
+        <div class="n">01</div>
+        <h3>A bucket for every key</h3>
+        <p>A hash set keeps an array of buckets. To store a key it turns the key into a number, its hash, and divides by the number of buckets. The remainder picks the bucket.</p>
+        <pre>s.insert(42);  <i>// 42 % 5 = 2</i></pre>
+      </article>
+      <article class="chapter" data-ch="1">
+        <div class="n">02</div>
+        <h3>Two keys, one bucket</h3>
+        <p>7 % 5 is also 2. Two keys landing in the same bucket is called a collision. The set compares 7 with the key already there, sees it's new, and puts it at the front of that bucket's chain.</p>
+        <pre>s.insert(7);   <i>// 7 % 5 = 2 again</i></pre>
+      </article>
+      <article class="chapter" data-ch="2">
+        <div class="n">03</div>
+        <h3>Longer chains, more checks</h3>
+        <p>19 and 3 get buckets of their own. Then 12 also lands in bucket 2 and has to be compared with both 7 and 42. Every extra key in a chain is extra work, so a hash set keeps its chains short.</p>
+        <pre>s.insert(12);  <i>// 2 comparisons</i></pre>
+      </article>
+      <article class="chapter" data-ch="3">
+        <div class="n">04</div>
+        <h3>Too full? Grow, and move every key</h3>
+        <p>Adding 30 would put 6 keys in 5 buckets. Instead, the set makes a bigger array of 11 buckets and moves every key into it. Each key's bucket depends on the bucket count, so all of them get a new place.</p>
+        <pre>s.insert(30);  <i>// 5 → 11 buckets</i></pre>
+      </article>
+      <article class="chapter" data-ch="4">
+        <div class="n">05</div>
+        <h3>Why it's fast</h3>
+        <p>Now no bucket holds more than 2 keys. To find a key, the set computes one bucket and checks a key or two, however many keys it holds. That's what O(1) on average means. The catch: if many keys share one bucket, it slows down to checking them all.</p>
+      </article>
+    </div>
+    <div class="pin">
+      <div class="card">
+        <svg class="stage stage-story" id="story-stage" role="img" aria-label="Hash set picture"></svg>
+        <div class="foot"><span class="cap" id="story-cap" aria-live="polite"></span></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="explore" id="explore">
+    <div class="wrap">
+      <p class="eyebrow">Explore</p>
+      <h2>Try it yourself</h2>
+      <p class="sub">Step through every hash, comparison and move. Change the keys and see what changes.</p>
+      <div class="card player">
+        <div class="toolbar">
+          <form class="field" id="form"><span>s(5), insert</span><input id="keys" value="42, 7, 19, 3, 12, 30" aria-label="Keys to insert" spellcheck="false"><button class="btn primary" type="submit">Run</button></form>
+          <div class="presets" id="presets">
+            <button class="preset on" data-keys="42, 7, 19, 3, 12, 30">Collision and rehash</button>
+            <button class="preset" data-keys="0, 5, 10, 15, 20">Everything in one bucket</button>
+            <button class="preset" data-keys="1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12">Grow twice</button>
+            <button class="preset" data-keys="8, 3, 8">A duplicate</button>
+          </div>
+          <p class="err" id="err" hidden></p>
+        </div>
+        <div class="body">
+          <div class="stage-wrap">
+            <div class="views" role="tablist"><button class="on">Picture</button><button>Memory</button><button>Cost</button></div>
+            <svg class="stage stage-explore" id="explore-stage" role="img" aria-label="Hash set picture"></svg>
+          </div>
+          <div class="code">
+            <div class="tabs"><button class="on" data-tab="program">Your program</button><button data-tab="inside">Inside insert()</button></div>
+            <ol class="lines" id="lines"></ol>
+            <p class="note" id="note"></p>
+          </div>
+        </div>
+        <div class="caption" id="caption" aria-live="polite"></div>
+        <div class="timeline"><div class="track"><input type="range" id="scrub" min="0" max="1" value="0" aria-label="Step"><div class="marks" id="marks"></div></div></div>
+        <div class="controls">
+          <button class="round" id="prev" aria-label="Previous step"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="m15 18-6-6 6-6"/></svg></button>
+          <button class="round play" id="play" aria-label="Play"><svg id="play-icon" width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg></button>
+          <button class="round" id="next" aria-label="Next step"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="m9 18 6-6-6-6"/></svg></button>
+          <span class="count" id="count"></span>
+          <div class="stats">
+            <div>Keys<b id="st-keys"></b></div>
+            <div>Buckets<b id="st-buckets"></b></div>
+            <div class="meter" id="meter">Keys per bucket<div class="bar"><i id="st-load"></i></div></div>
+            <div>Comparisons<b id="st-cmp"></b></div>
+          </div>
+        </div>
+        <div class="keys"><kbd>←</kbd> <kbd>→</kbd> step &nbsp; <kbd>space</kbd> play &nbsp; Click a marker to jump to it.</div>
+      </div>
+    </div>
+  </section>
+
+  <section class="wrap details">
+    <p class="eyebrow">Good to know</p>
+    <h2>Speed, memory and order</h2>
+    <p class="sub">Measured on x86-64 with libstdc++ 16, for <code>std::unordered_set&lt;int&gt;</code>.</p>
+    <div class="facts">
+      <div class="card fact"><div class="k">Find, insert, erase</div><div class="v">O(1) <small>on average</small></div><p>O(n) in the worst case, when every key lands in the same bucket.</p></div>
+      <div class="card fact"><div class="k">Memory</div><div class="v">16 B <small>per key</small></div><p>Plus 8 B per bucket and 56 B for the set object itself.</p></div>
+      <div class="card fact"><div class="k">Order</div><div class="v">None <small>you can rely on</small></div><p>Need sorted keys? <a href="#">std::set</a> keeps them in order, at O(log n) per operation.</p></div>
+    </div>
+    <div class="two">
+      <div>
+        <h3>Watch out for</h3>
+        <ul>
+          <li>Growing moves every key, so it invalidates iterators. Pointers and references to keys stay valid.</li>
+          <li>A weak hash sends many keys to one bucket and turns O(1) into O(n).</li>
+          <li>Know the size in advance? <code>reserve(n)</code> grows once, up front.</li>
+        </ul>
+      </div>
+      <div class="sources">
+        <h3>Sources</h3>
+        <a href="https://en.cppreference.com/w/cpp/container/unordered_set">cppreference: std::unordered_set <span>↗</span></a>
+        <a href="https://eel.is/c++draft/unord.set">C++ standard: [unord.set] <span>↗</span></a>
+        <a href="https://gcc.gnu.org/git/?p=gcc.git;a=blob;f=libstdc%2B%2B-v3/include/bits/hashtable.h">libstdc++ 16: hashtable.h <span>↗</span></a>
+      </div>
+    </div>
+  </section>
+</main>
+<footer><div class="wrap"><span>Edit this page on GitHub</span><span>MIT code, CC BY 4.0 text</span></div></footer>
+
+<script>
+const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
+const NS = "http://www.w3.org/2000/svg";
+const CW = 60, CH = 46, NW = 46, NH = 38, GAP = 54, DROP = 34, RISE = 100;
+
+const PRIMES = (() => { const p = []; for (let n = 2; p.length < 500; n++) if (p.every((q) => q * q > n || n % q !== 0)) p.push(n); return p; })();
+const nextPrime = (n) => PRIMES.find((p) => p >= n) ?? n;
+const bucketOf = (k, n) => Number(BigInt.asUintN(64, BigInt(k)) % BigInt(n));
+const words = (ks) => ks.length === 1 ? `<b>${ks[0]}</b>` : ks.slice(0, -1).map((k) => `<b>${k}</b>`).join(", ") + ` and <b>${ks.at(-1)}</b>`;
+
+const INSIDE = [
+  "bool insert(const Key& key) {",
+  "  auto b = hash(key) % bucket_count();",
+  "  for (auto* n = first(b); n; n = next(b, n))",
+  "    if (n->key == key) return false;",
+  "  if (size() + 1 > bucket_count()) {",
+  "    rehash(next_prime(2 * bucket_count()));",
+  "    b = hash(key) % bucket_count();",
+  "  }",
+  "  link_at_front(b, new node{key});",
+  "  ++count_;",
+  "  return true;",
+  "}",
+];
+
+/** Runs the inserts the way libstdc++ does (max load factor 1, nodes linked at the front of their bucket) and records one scene per step. */
+function simulate(keys, hint) {
+  const steps = [];
+  const val = [];
+  let size = 0, compares = 0, epoch = 0, tid = 0;
+  const table = (count, y) => ({ id: ++tid, count, y, chains: Array.from({ length: count }, () => []) });
+  let cur = table(hint, 0), old = null, frozen = null, list = [];
+  const x0 = (t) => -t.count * CW / 2;
+  const home = (t, b, i) => ({ x: x0(t) + b * CW + CW / 2 - NW / 2, y: t.y + CH + DROP + i * GAP });
+
+  function scene({ incoming, tag, act = {}, chg = {}, done = false }) {
+    const items = [], edges = [];
+    for (const t of [old, cur].filter(Boolean)) {
+      const stale = t === old;
+      items.push({ key: `tl${t.id}`, type: "label", x: x0(t) - 14, y: t.y + CH / 2 + 4, text: `${t.count} buckets`, anchor: "end", note: true });
+      t.chains.forEach((chain, b) => {
+        const bk = `b${t.id}-${b}`;
+        items.push({ key: bk, type: "bucket", x: x0(t) + b * CW, y: t.y, w: CW, h: CH, index: b, empty: chain.length === 0, stale,
+          role: act[bk] ? "active" : chg[bk] ? "changed" : done && chain.length ? "done" : "" });
+        let prev = bk;
+        chain.forEach((id, i) => {
+          const nk = `n${id}`;
+          const p = stale ? frozen.get(id) : home(t, b, i);
+          items.push({ key: nk, type: "node", x: p.x, y: p.y, w: NW, h: NH, text: String(val[id]),
+            role: act[nk] ? "active" : chg[nk] ? "changed" : done ? "done" : "" });
+          edges.push({ key: `${prev}>${nk}`, from: prev, to: nk, stale });
+          prev = nk;
+        });
+      });
+    }
+    if (incoming) {
+      const { id, t, b } = incoming;
+      const x = x0(t) + b * CW + CW / 2 - NW / 2, y = t.y - RISE;
+      items.push({ key: `n${id}`, type: "node", x, y, w: NW, h: NH, text: String(val[id]), incoming: true, role: "" });
+      edges.push({ key: `in${id}`, from: `n${id}`, to: `b${t.id}-${b}`, dashed: true });
+      if (tag) items.push({ key: "tag", type: "label", tag: true, dup: tag.includes("="), x: x + NW + 12, y: y + NH / 2 + 5, text: tag, anchor: "start" });
+    }
+    return { items, edges };
+  }
+
+  function push(kind, caption, o = {}) {
+    steps.push({ kind, caption, epoch, scene: scene(o), line: o.line ?? -1, inner: o.inner ?? -1, size, count: cur.count, compares, collision: !!o.collision, full: !!o.full });
+  }
+
+  push("start", `An empty hash set with <b>${hint}</b> buckets. Nothing is stored yet.`, { line: 0 });
+  keys.forEach((k, i) => {
+    const id = val.push(k) - 1, line = i + 1;
+    let b = bucketOf(k, cur.count);
+    const chain = cur.chains[b];
+    const bk = `b${cur.id}-${b}`;
+    const collision = chain.length > 0;
+    const inc = { id, t: cur, b };
+    push("hash", collision
+      ? `<b>${k} % ${cur.count} = ${b}</b>. Bucket ${b} already holds ${words(chain.map((c) => val[c]))}: a <em>collision</em>.`
+      : `<b>${k} % ${cur.count} = ${b}</b>, so ${k} belongs in bucket ${b}, which is empty.`,
+      { incoming: inc, tag: `hash(${k}) % ${cur.count} = ${b}`, act: { [bk]: 1 }, line, inner: 1, collision });
+    for (const [j, c] of chain.entries()) {
+      compares++;
+      if (val[c] === k) {
+        push("compare", `<b>${k} = ${val[c]}</b>: it's already in the set, so nothing is added.`, { incoming: inc, tag: `${k} = ${val[c]}`, act: { [`n${c}`]: 1 }, line, inner: 3 });
+        return;
+      }
+      push("compare", `Is ${k} the same as ${val[c]}? No. ${j < chain.length - 1 ? "Check the next key in the chain." : `That was the last one, so ${k} is new.`}`,
+        { incoming: inc, tag: `${k} ≠ ${val[c]}`, act: { [`n${c}`]: 1 }, line, inner: 3 });
+    }
+    let grew = false;
+    if (size + 1 > cur.count) {
+      grew = true;
+      const n = nextPrime(Math.max(size + 2, 2 * cur.count));
+      frozen = new Map();
+      cur.chains.forEach((ch, bb) => ch.forEach((cid, ii) => frozen.set(cid, home(cur, bb, ii))));
+      const depth = Math.max(1, ...cur.chains.map((c) => c.length));
+      old = cur;
+      cur = table(n, old.y + CH + DROP + depth * GAP + 46);
+      epoch++;
+      push("grow", `${size + 1} keys in ${old.count} buckets would be more than one key per bucket. So the set makes a new array of <b>${n}</b> buckets.`,
+        { incoming: { id, t: old, b }, line, inner: 5, full: true });
+      const fresh = [];
+      for (const cid of list) {
+        const nb = bucketOf(val[cid], n);
+        const ob = old.chains.findIndex((c) => c.includes(cid));
+        old.chains[ob] = old.chains[ob].filter((x) => x !== cid);
+        if (cur.chains[nb].length === 0) fresh.unshift(cid); else fresh.splice(fresh.indexOf(cur.chains[nb][0]), 0, cid);
+        cur.chains[nb].unshift(cid);
+        push("move", `Move ${val[cid]}: <b>${val[cid]} % ${n} = ${nb}</b>, so it goes to bucket ${nb} of the new array.`,
+          { incoming: { id, t: old, b }, chg: { [`n${cid}`]: 1, [`b${cur.id}-${nb}`]: 1 }, line, inner: 5, full: true });
+      }
+      list = fresh;
+      const oc = old.count;
+      old = null; frozen = null; epoch++;
+      b = bucketOf(k, n);
+      push("free", `Every key has moved, so the old array of ${oc} buckets is freed. Now <b>${k} % ${n} = ${b}</b>.`,
+        { incoming: { id, t: cur, b }, tag: `hash(${k}) % ${n} = ${b}`, act: { [`b${cur.id}-${b}`]: 1 }, line, inner: 6 });
+    }
+    const ch = cur.chains[b];
+    const was = ch.map((c) => val[c]);
+    if (ch.length === 0) list.unshift(id); else list.splice(list.indexOf(ch[0]), 0, id);
+    ch.unshift(id);
+    size++;
+    push("link", was.length
+      ? `${k} goes to the front of bucket ${b}, ahead of ${words(was)}. ${grew ? "" : "No other key moves."}`
+      : `${k} becomes the first key in bucket ${b}.`,
+      { chg: { [`n${id}`]: 1, [`b${cur.id}-${b}`]: 1 }, line, inner: 8 });
+  });
+  const longest = Math.max(...cur.chains.map((c) => c.length));
+  push("done", `Done: <b>${size}</b> keys in <b>${cur.count}</b> buckets. The longest chain holds ${longest} key${longest === 1 ? "" : "s"}, so finding any key takes at most ${longest} comparison${longest === 1 ? "" : "s"}.`, { done: true });
+
+  const boxes = new Map();
+  for (const s of steps) {
+    const bx = boxes.get(s.epoch) ?? { x0: Infinity, y0: Infinity, x1: -Infinity, y1: -Infinity };
+    for (const it of s.scene.items) {
+      let a, c, d, e;
+      if (it.type === "label") { const w = it.text.length * 7.6; a = it.anchor === "end" ? it.x - w : it.x; c = a + w; d = it.y - 14; e = it.y + 4; }
+      else { a = it.x; c = it.x + it.w; d = it.type === "bucket" ? it.y - 22 : it.y; e = it.y + it.h; }
+      bx.x0 = Math.min(bx.x0, a); bx.x1 = Math.max(bx.x1, c); bx.y0 = Math.min(bx.y0, d); bx.y1 = Math.max(bx.y1, e);
+    }
+    boxes.set(s.epoch, bx);
+  }
+  for (const s of steps) {
+    const b = boxes.get(s.epoch), pad = 34;
+    let w = b.x1 - b.x0 + 2 * pad, h = b.y1 - b.y0 + 2 * pad;
+    const minW = 520, cx = (b.x0 + b.x1) / 2, cy = (b.y0 + b.y1) / 2;
+    if (w < minW) { h *= minW / w; w = minW; }
+    s.camera = { x: cx - w / 2, y: cy - h / 2, w, h };
+  }
+  return { steps, program: [`std::unordered_set<int> s(${hint});`, ...keys.map((k) => `s.insert(${k});`)] };
+}
+
+const BYTES = '<div class="bytes">' + '<i class="p"></i>'.repeat(8) + '<i class="v"></i>'.repeat(4) + '<i class="pad"></i>'.repeat(4) + '</div><div class="legend"><span class="p">next 8 B</span><span class="v">int 4 B</span><span class="pad">padding 4 B</span></div>';
+/** Hover text for a shape: what it is and how many bytes it takes on x86-64 with libstdc++ 16 (16 B node, 8 B bucket, from the model). */
+function tipHtml(spec) {
+  const [kind, a, b] = spec.split(":");
+  if (kind === "node") return `<b>Node holding ${a}</b> · 16 bytes on the heap${BYTES}`;
+  if (kind === "new") return `<b>Key ${a}, on its way in</b><br>Gets a 16-byte node once the set knows it's new.`;
+  if (kind === "bucket") return `<b>Bucket ${a}</b> · 8 bytes<br>${b === "1" ? "Empty: a null pointer." : "A pointer into the chain of keys stored here."}`;
+  return "";
+}
+const ease = (t) => 1 - Math.pow(1 - t, 3);
+const settle = (t) => 1 + 1.7 * Math.pow(t - 1, 3) + 0.7 * Math.pow(t - 1, 2);
+const lerp = (a, b, t) => a + (b - a) * t;
+const mk = (tag, attrs = {}, parent) => { const e = document.createElementNS(NS, tag); for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, v); parent?.append(e); return e; };
+
+/** Draws scenes into one SVG and tweens every keyed shape (and the camera) from where it is to where the next step puts it. */
+class Stage {
+  constructor(svg) {
+    this.svg = svg;
+    svg.setAttribute("preserveAspectRatio", "xMidYMid meet");
+    const defs = mk("defs", {}, svg);
+    for (const id of ["ah", "ahd"]) {
+      const m = mk("marker", { id: id + svg.id, viewBox: "0 0 10 10", refX: "8.6", refY: "5", markerWidth: "8", markerHeight: "8", orient: "auto" }, defs);
+      const p = mk("path", { d: "M1.8 1.6L8.6 5L1.8 8.4", fill: "none", "stroke-width": "1.5", "stroke-linecap": "round", "stroke-linejoin": "round" }, m);
+      p.style.stroke = id === "ah" ? "var(--ink-2)" : "var(--act-line)";
+    }
+    this.layers = Object.fromEntries(["edges", "buckets", "nodes", "labels"].map((l) => [l, mk("g", {}, svg)]));
+    this.els = new Map(); this.paths = new Map(); this.shown = new Map(); this.cam = null; this.raf = 0;
+    const tip = document.createElement("div"); tip.className = "tip"; svg.parentElement.append(tip);
+    svg.addEventListener("pointermove", (ev) => {
+      const g = ev.target.closest("g[data-tip]");
+      const html = g?.dataset.tip ? tipHtml(g.dataset.tip) : "";
+      if (!html) { tip.classList.remove("on"); return; }
+      tip.innerHTML = html;
+      const box = svg.parentElement.getBoundingClientRect();
+      const x = Math.min(ev.clientX - box.left + 16, box.width - tip.offsetWidth - 8);
+      tip.style.left = `${x}px`; tip.style.top = `${ev.clientY - box.top + 18}px`;
+      tip.classList.add("on");
+    });
+    svg.addEventListener("pointerleave", () => tip.classList.remove("on"));
+  }
+  show(step, instant = false) {
+    const to = new Map(step.scene.items.map((it) => [it.key, { ...it, o: 1 }]));
+    const keys = new Set([...this.shown.keys(), ...to.keys()]);
+    const frames = [...keys].map((k) => {
+      const a = this.shown.get(k), b = to.get(k);
+      return { k, a: a ?? { ...b, o: 0 }, b: b ?? { ...a, o: 0 }, gone: !b };
+    });
+    const camA = this.cam ?? step.camera, camB = step.camera;
+    const dur = reduce || instant || !this.cam ? 0 : 520;
+    const t0 = performance.now();
+    cancelAnimationFrame(this.raf);
+    const tick = (now) => {
+      const t = dur ? Math.min(1, (now - t0) / dur) : 1, e = ease(t);
+      const cur = new Map();
+      const m = settle(t);
+      for (const f of frames) {
+        const dist = Math.hypot(f.b.x - f.a.x, f.b.y - f.a.y);
+        const lift = f.b.type === "node" && dist > 4 ? Math.sin(Math.PI * Math.min(1, t * 1.15)) * Math.min(34, dist * 0.2) : 0;
+        cur.set(f.k, { ...f.b, x: lerp(f.a.x, f.b.x, m), y: lerp(f.a.y, f.b.y, m) - lift, o: lerp(f.a.o, f.b.o, e) });
+      }
+      this.cam = { x: lerp(camA.x, camB.x, e), y: lerp(camA.y, camB.y, e), w: lerp(camA.w, camB.w, e), h: lerp(camA.h, camB.h, e) };
+      this.draw(cur, step.scene.edges);
+      if (t < 1) { this.shown = cur; this.raf = requestAnimationFrame(tick); return; }
+      for (const f of frames) if (f.gone) { this.els.get(f.k)?.remove(); this.els.delete(f.k); cur.delete(f.k); }
+      this.shown = cur;
+    };
+    this.raf = requestAnimationFrame(tick);
+    this.svg.setAttribute("aria-label", step.caption.replace(/<[^>]+>/g, ""));
+  }
+  draw(items, edges) {
+    const c = this.cam;
+    this.svg.setAttribute("viewBox", `${c.x} ${c.y} ${c.w} ${c.h}`);
+    for (const it of items.values()) this.upsert(it);
+    const seen = new Set();
+    for (const e of edges) {
+      const a = items.get(e.from), b = items.get(e.to);
+      if (!a || !b) continue;
+      seen.add(e.key);
+      let p = this.paths.get(e.key);
+      if (!p) { p = mk("path", {}, this.layers.edges); this.paths.set(e.key, p); }
+      const x1 = a.x + a.w / 2, y1 = a.type === "bucket" ? a.y + a.h / 2 : a.y + a.h;
+      const x2 = b.x + b.w / 2, y2 = b.type === "bucket" ? b.y - 22 : b.y - 1.5;
+      const k = Math.max(10, Math.abs(y2 - y1) * 0.5);
+      p.setAttribute("d", Math.abs(x2 - x1) < 0.5 ? `M${x1} ${y1}L${x2} ${y2}` : `M${x1} ${y1}C${x1} ${y1 + k} ${x2} ${y2 - k} ${x2} ${y2}`);
+      p.setAttribute("class", `edge${e.dashed ? " dashed" : ""}${e.stale ? " stale" : ""}`);
+      p.setAttribute("marker-end", `url(#${e.dashed ? "ahd" : "ah"}${this.svg.id})`);
+      p.style.opacity = Math.min(a.o, b.o);
+    }
+    for (const [k, p] of this.paths) if (!seen.has(k)) { p.remove(); this.paths.delete(k); }
+  }
+  upsert(it) {
+    let g = this.els.get(it.key);
+    if (!g) {
+      const layer = it.type === "bucket" ? "buckets" : it.type === "node" ? "nodes" : "labels";
+      g = mk("g", {}, this.layers[layer]);
+      if (it.type === "bucket") {
+        mk("rect", { width: it.w, height: it.h }, g);
+        mk("text", { class: "idx", x: it.w / 2, y: -9 }, g).textContent = it.index;
+        mk("text", { class: "nil", x: it.w / 2, y: it.h / 2 + 5 }, g).textContent = "⌀";
+        mk("circle", { class: "dot", cx: it.w / 2, cy: it.h / 2, r: 3.4 }, g);
+      } else if (it.type === "node") {
+        mk("rect", { class: "shade", x: 3, y: 3, width: it.w, height: it.h, rx: 7 }, g);
+        mk("rect", { width: it.w, height: it.h, rx: 7 }, g);
+        mk("text", { x: it.w / 2, y: it.h / 2 + 5.5 }, g);
+      } else mk("text", {}, g);
+      this.els.set(it.key, g);
+    }
+    g.setAttribute("transform", `translate(${it.x} ${it.y})`);
+    g.dataset.tip = it.type === "node" ? (it.incoming ? `new:${it.text}` : `node:${it.text}`) : it.type === "bucket" ? `bucket:${it.index}:${it.empty ? 1 : 0}` : "";
+    g.style.opacity = it.o;
+    g.setAttribute("class", [it.type, it.role, it.stale && "stale", it.incoming && "incoming", it.tag && "tag", it.dup && "dup", it.note && "note"].filter(Boolean).join(" "));
+    if (it.type === "bucket") { g.querySelector(".nil").style.display = it.empty ? "" : "none"; g.querySelector(".dot").style.display = it.empty ? "none" : ""; }
+    if (it.type === "node") g.querySelector("text").textContent = it.text;
+    if (it.type === "label") { const t = g.querySelector("text"); t.textContent = it.text; t.setAttribute("text-anchor", it.anchor); }
+  }
+}
+
+/** Soft tones per kind of step, made on the fly with Web Audio. Off until the reader turns them on. */
+const sound = {
+  on: false, ctx: null,
+  play(kind) {
+    if (!this.on) return;
+    this.ctx ??= new AudioContext();
+    const notes = { start: [440], hash: [659], compare: [523], link: [784, 988], grow: [392, 523, 659, 784], move: [587], free: [330], done: [523, 659, 784] }[kind] ?? [600];
+    notes.forEach((f, i) => {
+      const o = this.ctx.createOscillator(), g = this.ctx.createGain(), t = this.ctx.currentTime + i * 0.075;
+      o.type = "triangle"; o.frequency.value = f;
+      g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(0.05, t + 0.012); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.32);
+      o.connect(g).connect(this.ctx.destination); o.start(t); o.stop(t + 0.35);
+    });
+  },
+};
+document.getElementById("sound").onclick = (e) => {
+  sound.on = !sound.on;
+  const b = e.currentTarget; b.setAttribute("aria-pressed", String(sound.on)); b.title = `Sound effects (${sound.on ? "on" : "off"})`;
+  document.getElementById("sound-waves").setAttribute("d", sound.on ? "M16 9a4 4 0 0 1 0 6M19 6.5a8 8 0 0 1 0 11" : "M17 9l4 6M21 9l-4 6");
+  sound.play("link");
+};
+const themeBtn = document.getElementById("theme");
+document.documentElement.dataset.theme = matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+themeBtn.onclick = () => { const r = document.documentElement; r.dataset.theme = r.dataset.theme === "dark" ? "light" : "dark"; };
+
+/* Story: each chapter plays its own range of steps when it reaches the middle of the screen. */
+const story = simulate([42, 7, 19, 3, 12, 30], 5).steps;
+const storyStage = new Stage(document.getElementById("story-stage"));
+const storyCap = document.getElementById("story-cap");
+const firstOf = (line) => story.findIndex((s) => s.line === line);
+const lastOf = (line) => story.findLastIndex((s) => s.line === line);
+const ranges = [[0, lastOf(1)], [firstOf(2), lastOf(2)], [firstOf(3), lastOf(5)], [firstOf(6), lastOf(6)], [story.length - 1, story.length - 1]];
+let storyTimer = 0, activeCh = -1;
+function showStory(i) { storyStage.show(story[i]); storyCap.innerHTML = story[i].caption; sound.play(story[i].kind); }
+function playChapter(ch) {
+  if (ch === activeCh) return;
+  activeCh = ch;
+  document.querySelectorAll(".chapter").forEach((c) => c.classList.toggle("on", Number(c.dataset.ch) === ch));
+  clearInterval(storyTimer);
+  let [i, end] = ranges[ch];
+  if (reduce) { showStory(end); return; }
+  showStory(i);
+  storyTimer = setInterval(() => { if (i >= end) { clearInterval(storyTimer); return; } showStory(++i); }, 1300);
+}
+const io = new IntersectionObserver((es) => es.forEach((e) => e.isIntersecting && playChapter(Number(e.target.dataset.ch))), { rootMargin: "-45% 0px -45% 0px" });
+document.querySelectorAll(".chapter").forEach((c) => { io.observe(c); c.onclick = () => { activeCh = -1; playChapter(Number(c.dataset.ch)); }; });
+playChapter(0);
+
+/* Explore: the full player. */
+const $ = (id) => document.getElementById(id);
+const stage = new Stage($("explore-stage"));
+let run, at = 0, timer = 0, tab = "program";
+function load(keys) {
+  run = simulate(keys, 5); at = 0;
+  const s = $("scrub"); s.max = run.steps.length - 1;
+  const marks = $("marks"); marks.innerHTML = "";
+  let firstCollision = true;
+  run.steps.forEach((st, i) => {
+    if (!(st.kind === "grow" || (st.kind === "hash" && st.collision))) return;
+    const b = document.createElement("button");
+    b.className = "mark" + (st.kind === "grow" ? " rehash" : "");
+    b.style.left = `${(i / (run.steps.length - 1)) * 100}%`;
+    b.textContent = st.kind === "grow" ? "grow" : firstCollision ? "collision" : "";
+    if (st.kind === "hash") firstCollision = false;
+    b.setAttribute("aria-label", st.kind === "grow" ? `Jump to the rehash, step ${i + 1}` : `Jump to a collision, step ${i + 1}`);
+    b.onclick = () => go(i);
+    marks.append(b);
+  });
+  stage.cam = null; go(0, true);
+}
+function go(i, instant = false) {
+  at = Math.max(0, Math.min(run.steps.length - 1, i));
+  const st = run.steps[at];
+  stage.show(st, instant);
+  if (!instant) sound.play(st.kind);
+  $("caption").innerHTML = st.caption;
+  $("scrub").value = at;
+  $("scrub").style.setProperty("--p", `${(at / (run.steps.length - 1)) * 100}%`);
+  $("count").textContent = `Step ${at + 1} of ${run.steps.length}`;
+  $("st-keys").textContent = st.size;
+  $("st-buckets").textContent = st.count;
+  $("st-cmp").textContent = st.compares;
+  $("st-load").style.width = `${Math.min(1, (st.full ? st.size + 1 : st.size) / st.count) * 100}%`;
+  $("meter").classList.toggle("full", st.full);
+  renderCode(st);
+}
+function renderCode(st) {
+  const lines = tab === "program" ? run.program : INSIDE;
+  const on = tab === "program" ? st.line : st.inner;
+  $("lines").innerHTML = lines.map((l, i) => `<li class="${i === on ? "on" : tab === "program" && on >= 0 && i < on ? "past" : ""}">${l.replace(/</g, "&lt;")}</li>`).join("");
+  $("note").textContent = tab === "program" ? "The highlighted line is the one running now." : "A simplified sketch of hv::unordered_set::insert. The real model is linked from each step.";
+}
+function play() {
+  if (timer) { stop(); return; }
+  if (at === run.steps.length - 1) go(0);
+  $("play-icon").innerHTML = '<path d="M7 5h4v14H7zM13 5h4v14h-4z"/>';
+  $("play").setAttribute("aria-label", "Pause");
+  timer = setInterval(() => { if (at >= run.steps.length - 1) { stop(); return; } go(at + 1); }, 1000);
+}
+function stop() { clearInterval(timer); timer = 0; $("play-icon").innerHTML = '<path d="M8 5v14l11-7z"/>'; $("play").setAttribute("aria-label", "Play"); }
+$("prev").onclick = () => { stop(); go(at - 1); };
+$("next").onclick = () => { stop(); go(at + 1); };
+$("play").onclick = play;
+$("scrub").oninput = (e) => { stop(); go(Number(e.target.value)); };
+document.querySelectorAll(".tabs button").forEach((b) => b.onclick = () => {
+  tab = b.dataset.tab; document.querySelectorAll(".tabs button").forEach((x) => x.classList.toggle("on", x === b)); renderCode(run.steps[at]);
+});
+function parse(text) {
+  const parts = text.split(/[\s,]+/).filter(Boolean);
+  if (parts.length === 0) return "Enter at least one key, like 42, 7, 19.";
+  if (parts.length > 12) return "Up to 12 keys keep the picture readable.";
+  const keys = parts.map(Number);
+  if (keys.some((k) => !Number.isInteger(k) || Math.abs(k) > 2147483647)) return "Keys are ints: whole numbers between -2147483648 and 2147483647.";
+  return keys;
+}
+$("form").onsubmit = (e) => {
+  e.preventDefault(); stop();
+  const r = parse($("keys").value);
+  $("err").hidden = typeof r !== "string"; if (typeof r === "string") { $("err").textContent = r; return; }
+  document.querySelectorAll(".preset").forEach((p) => p.classList.remove("on"));
+  load(r);
+};
+$("keys").oninput = () => { $("err").hidden = true; };
+document.querySelectorAll(".preset").forEach((p) => p.onclick = () => {
+  stop(); $("keys").value = p.dataset.keys; $("err").hidden = true;
+  document.querySelectorAll(".preset").forEach((x) => x.classList.toggle("on", x === p));
+  load(parse(p.dataset.keys));
+});
+document.addEventListener("keydown", (e) => {
+  if (e.target.closest("input, textarea")) return;
+  if (e.key === "ArrowRight") { stop(); go(at + 1); e.preventDefault(); }
+  else if (e.key === "ArrowLeft") { stop(); go(at - 1); e.preventDefault(); }
+  else if (e.key === " " && e.target === document.body) { play(); e.preventDefault(); }
+});
+load([42, 7, 19, 3, 12, 30]);
+</script>
+</body>
+</html>

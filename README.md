@@ -8,8 +8,9 @@ source.
 
 Live at <https://nemo30s.github.io/heapview/>.
 
-**Status:** pre-release. v0.1 (vector, hash set, binary heap, binary search) is tracked in the
-[v0.1 milestone](https://github.com/nemo30s/heapview/milestone/1).
+**Status:** pre-release. The road to v1.0.0, the full site on the new design, is tracked in the
+[Launch milestone](https://github.com/nemo30s/heapview/milestone/2). The design reference is
+[`docs/design/prototype/hash-set.html`](docs/design/prototype/hash-set.html): open it in a browser.
 
 ## Quick start
 
@@ -35,7 +36,8 @@ cost counters, so they can never disagree. See [the blueprint](docs/blueprint.md
 
 ## Docs
 
-- [Blueprint](docs/blueprint.md): goals, visual language, page anatomy, architecture, plan
+- [Blueprint](docs/blueprint.md): goals, visual language, page anatomy, look and feel, architecture,
+  road to launch
 - [Architecture decisions](docs/adr/)
 - [Contributing](CONTRIBUTING.md), [Code of conduct](CODE_OF_CONDUCT.md), [Security](SECURITY.md)
 
