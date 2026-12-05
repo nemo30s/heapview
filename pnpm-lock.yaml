@@ -255,6 +255,9 @@ importers:
       '@codemirror/view':
         specifier: 6.44.2
         version: 6.44.2
+      '@heapview/content':
+        specifier: workspace:*
+        version: link:../content
       '@heapview/render':
         specifier: workspace:*
         version: link:../engine/render

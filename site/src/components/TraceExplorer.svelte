@@ -32,7 +32,7 @@ function writeUrl(step: number) {
 
 function execute(step: number) {
   if (heapview === undefined) return;
-  run = { result: heapview.linearSearch(values, target), values, target, step };
+  run = { result: heapview.run("hv_linear_search", [values, target]), values, target, step };
   writeUrl(step);
 }
 

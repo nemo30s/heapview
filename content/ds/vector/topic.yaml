@@ -8,6 +8,9 @@ complexity:
   push_back: { avg: "O(1) amortized", worst: "O(n)" }
   insert: { avg: "O(n)", worst: "O(n)" }
   erase: { avg: "O(n)", worst: "O(n)" }
+memory:
+  per_element: "4 B per int in one heap block, plus spare capacity, plus a 24 B header"
+  measured_on: "x86-64, libstdc++ 16"
 properties: { ordered: false, pointer_stable: false, contiguous: true }
 related: []
 compare: []
@@ -19,4 +22,8 @@ sources:
     url: https://en.cppreference.com/w/cpp/container/vector/push_back
   - title: "C++ draft standard: [vector]"
     url: https://eel.is/c++draft/vector
+  - title: "libstdc++ 16.2 source: vector.tcc, _M_realloc_append"
+    url: https://github.com/gcc-mirror/gcc/blob/releases/gcc-16.2.0/libstdc%2B%2B-v3/include/bits/vector.tcc#L566
+  - title: "libstdc++ 16.2 source: stl_vector.h, _M_check_len"
+    url: https://github.com/gcc-mirror/gcc/blob/releases/gcc-16.2.0/libstdc%2B%2B-v3/include/bits/stl_vector.h#L2192
 reviewed: 2026-12-05

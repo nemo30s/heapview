@@ -37,7 +37,7 @@ describe("heapview.mjs", () => {
 
   it.runIf(built)("runs linear search and returns a schema-valid trace", async () => {
     const heapview = await loadHeapview(moduleUrl);
-    const result = heapview.linearSearch("4, 8, 15, 16, 23, 42", "16");
+    const result = heapview.run("hv_linear_search", ["4, 8, 15, 16, 23, 42", "16"]);
     if (!result.ok) throw new Error(result.error);
     expect(result.trace.events.map((e) => e.kind)).toEqual([
       "compare",
@@ -52,16 +52,25 @@ describe("heapview.mjs", () => {
 
   it.runIf(built)("refuses input it cannot parse", async () => {
     const heapview = await loadHeapview(moduleUrl);
-    expect(heapview.linearSearch("4, x", "16").ok).toBe(false);
-    expect(heapview.linearSearch("4", "1 2").ok).toBe(false);
+    expect(heapview.run("hv_linear_search", ["4, x", "16"]).ok).toBe(false);
+    expect(heapview.run("hv_linear_search", ["4", "1 2"]).ok).toBe(false);
   });
 
   it.runIf(built)("stops at the trace limit on a long input", async () => {
     const heapview = await loadHeapview(moduleUrl);
     const values = Array.from({ length: 10_050 }, (_, i) => i).join(",");
-    const result = heapview.linearSearch(values, "-1");
+    const result = heapview.run("hv_linear_search", [values, "-1"]);
     if (!result.ok) throw new Error(result.error);
     expect(result.trace.truncated).toBe(true);
     expect(result.trace.events).toHaveLength(10_000);
+  });
+
+  it.runIf(built)("runs the vector example and refuses values outside int", async () => {
+    const heapview = await loadHeapview(moduleUrl);
+    const result = heapview.run("hv_vector_push_back", ["3, 1, 4"]);
+    if (!result.ok) throw new Error(result.error);
+    expect(result.trace.events.map((e) => e.kind).filter((k) => k === "alloc")).toHaveLength(3);
+    expect(result.trace.events[0]?.file).toBe("content/ds/vector/impl.hpp");
+    expect(heapview.run("hv_vector_push_back", ["3000000000"]).ok).toBe(false);
   });
 });

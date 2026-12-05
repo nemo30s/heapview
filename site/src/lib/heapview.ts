@@ -39,7 +39,8 @@ interface EmscriptenModule {
 
 /** The precompiled examples in heapview.mjs. */
 export interface Heapview {
-  linearSearch(values: string, target: string): RunResult;
+  /** Calls the export `entry`, such as `hv_vector_push_back`, with string arguments. */
+  run(entry: string, args: readonly string[]): RunResult;
 }
 
 /** Loads heapview.mjs from `url`; Emscripten finds heapview.wasm next to it. */
@@ -49,17 +50,17 @@ export async function loadHeapview(url: URL): Promise<Heapview> {
   );
   const module = await imported.default();
   return {
-    linearSearch(values, target) {
+    run(entry, args) {
       const pointer = module.ccall(
-        "hv_linear_search",
+        entry,
         "number",
-        ["string", "string"],
-        [values, target],
+        args.map(() => "string"),
+        [...args],
       );
       if (pointer === 0) {
         return {
           ok: false,
-          error: "Values and target must be integers separated by commas or spaces, one target.",
+          error: "The input could not be read. Use integers separated by commas or spaces.",
         };
       }
       return parseTrace(module.UTF8ToString(pointer));
