@@ -64,7 +64,7 @@ jobs:
           path: site/dist
 
   visual:
-    name: Screenshot tests in Chromium
+    name: Browser and screenshot tests in Chromium
     runs-on: ubuntu-26.04
     # Baselines are rendered in this image; the same fonts and browser make the pixels comparable.
     container: mcr.microsoft.com/playwright:v1.65.2-noble
