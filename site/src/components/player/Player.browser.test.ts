@@ -73,6 +73,38 @@ describe("player", () => {
     await expect.element(screen.getByRole("button", { name: "Play" })).toBeVisible();
   });
 
+  it("shows the Cost view's table instead of the picture, and counters that tick", async () => {
+    const compares = (step: number) =>
+      events.slice(0, step).filter((e) => e.kind === "compare").length;
+    const screen = await render(Player, {
+      props: {
+        events,
+        startCaption: "Look for 8.",
+        caption,
+        interesting: isInteresting,
+        scene: (step: number) => scene([4, 8, 15], events, step),
+        cost: (step: number) => ({
+          columns: ["comparisons"],
+          rows: [{ operation: "find(8)", counts: [compares(step)] }],
+          current: 0,
+        }),
+        counters: (step: number) => [{ name: "comparisons", value: compares(step) }],
+        sceneTitle: "Cost of linear search for 8",
+        source: { file, text },
+      },
+    });
+    const table = screen.getByRole("table", { name: "Cost of linear search for 8" });
+    await expect.element(table).toBeVisible();
+    expect(screen.container.querySelector("svg")).toBeNull();
+    await userEvent.keyboard("{ArrowRight}{ArrowRight}");
+    await expect
+      .element(screen.getByRole("row", { name: "find(8) 2" }))
+      .toHaveAttribute("aria-current", "step");
+    await expect
+      .poll(() => screen.container.querySelector(".counters")?.textContent)
+      .toBe("comparisons2");
+  });
+
   it("leaves keys alone while typing in a field", async () => {
     const { captionText } = await open(1);
     const field = document.createElement("input");

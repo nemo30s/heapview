@@ -1,0 +1,34 @@
+id: hash-set
+title: Hash set
+summary: An unordered set of unique keys, found by hashing each key to a bucket.
+category: data-structures
+cpp: { type: "std::unordered_set<Key>", header: "<unordered_set>" }
+complexity:
+  find: { avg: "O(1)", worst: "O(n)" }
+  insert: { avg: "O(1)", worst: "O(n)" }
+  erase: { avg: "O(1)", worst: "O(n)" }
+memory:
+  per_element: "16 B per node for int, plus 8 B per bucket and a 56 B object"
+  measured_on: "x86-64, libstdc++ 16"
+properties: { ordered: false, pointer_stable: true, contiguous: false }
+related: []
+compare: []
+problems: []
+sources:
+  - title: "cppreference: std::unordered_set"
+    url: https://en.cppreference.com/w/cpp/container/unordered_set
+  - title: "cppreference: std::unordered_set::insert"
+    url: https://en.cppreference.com/w/cpp/container/unordered_set/insert
+  - title: "cppreference: std::unordered_set::rehash"
+    url: https://en.cppreference.com/w/cpp/container/unordered_set/rehash
+  - title: "C++ draft standard: [unord.set]"
+    url: https://eel.is/c++draft/unord.set
+  - title: "libstdc++ 16.2 source: hashtable.h, _M_insert_bucket_begin"
+    url: https://github.com/gcc-mirror/gcc/blob/releases/gcc-16.2.0/libstdc%2B%2B-v3/include/bits/hashtable.h#L944
+  - title: "libstdc++ 16.2 source: hashtable.h, _M_rehash"
+    url: https://github.com/gcc-mirror/gcc/blob/releases/gcc-16.2.0/libstdc%2B%2B-v3/include/bits/hashtable.h#L2817
+  - title: "libstdc++ 16.2 source: hashtable_c++0x.cc, _Prime_rehash_policy"
+    url: https://github.com/gcc-mirror/gcc/blob/releases/gcc-16.2.0/libstdc%2B%2B-v3/src/c%2B%2B11/hashtable_c%2B%2B0x.cc#L46
+  - title: "libstdc++ 16.2 source: hashtable-aux.cc, __prime_list"
+    url: https://github.com/gcc-mirror/gcc/blob/releases/gcc-16.2.0/libstdc%2B%2B-v3/src/shared/hashtable-aux.cc#L28
+reviewed: 2026-12-05
