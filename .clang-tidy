@@ -1,0 +1,13 @@
+Checks: >
+  -*,
+  bugprone-*,
+  -bugprone-easily-swappable-parameters,
+  cppcoreguidelines-*,
+  -cppcoreguidelines-avoid-magic-numbers,
+  -cppcoreguidelines-pro-bounds-avoid-unchecked-container-access,
+  modernize-*,
+  -modernize-use-trailing-return-type,
+  performance-*
+WarningsAsErrors: "*"
+HeaderFilterRegex: "(engine|content)/"
+FormatStyle: file
