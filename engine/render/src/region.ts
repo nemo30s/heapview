@@ -21,7 +21,10 @@ export function region(
   around: readonly Rect[],
   options: { readonly variant?: RegionVariant; readonly padding?: number } = {},
 ): RegionLayout {
-  const { variant = "frame", padding = variant === "frame" ? metrics.regionPadding : 2 } = options;
+  const {
+    variant = "frame",
+    padding = variant === "frame" ? metrics.regionPadding : metrics.shadePadding,
+  } = options;
   const box = inset(union(around), -padding);
   if (variant === "frame") {
     const rect = {

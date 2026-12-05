@@ -67,3 +67,13 @@ export function roleCss(role: Role): {
   const pick = (k: keyof Swatch) => `light-dark(${light[k]}, ${dark[k]})`;
   return { fill: pick("fill"), stroke: pick("stroke"), text: pick("text"), strokeWidth };
 }
+
+/**
+ * Greys for everything that is not a state: names, indices, region outlines and invariant
+ * shading. They match the interface greys in site/src/styles/global.css.
+ */
+export const ink = {
+  text: "light-dark(#1a1a1a, #e6e6e6)",
+  muted: "light-dark(#5c5c5c, #a3a3a3)",
+  shade: "light-dark(#e8e8e8, #2c2c2c)",
+} as const;

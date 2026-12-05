@@ -33,4 +33,5 @@ export {
 } from "./node";
 export { type PointerLayout, pointer } from "./pointer";
 export { type RegionLayout, type RegionVariant, region } from "./region";
-export { palette, type Role, type RoleStyle, roleCss, roles, type Swatch } from "./roles";
+export { ink, palette, type Role, type RoleStyle, roleCss, roles, type Swatch } from "./roles";
+export { labelBox, type Scene, sceneBounds } from "./scene";

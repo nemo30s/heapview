@@ -8,7 +8,10 @@ breaks one of these rules, it is a bug.
 
 Every visual is built from five layout functions. Each takes data and returns positions; it never
 touches the DOM, so the same input always gives the same picture and the layout is unit-tested.
-Svelte components only draw what the layout returns.
+`site/src/components/render/Figure.svelte` draws a whole `Scene` (regions, rows, nodes, pointers,
+carets, back to front) and positions nothing itself. The visual vocabulary page,
+[`/tools/primitives/`](https://nemo30s.github.io/heapview/tools/primitives/), shows every primitive,
+and its scenes are the screenshot tests.
 
 | Shape                    | Function  | What it draws                                                                                                |
 | ------------------------ | --------- | ------------------------------------------------------------------------------------------------------------ |
@@ -55,9 +58,12 @@ Red appears only in `error`. The interface around the visuals stays grey (bluepr
 
 ## Text and sizes
 
-- Values, indices and addresses are monospace; field and region names are the small size.
+- All text inside a figure is monospace. Values are the regular size; indices, names and caret
+  labels are the small size.
 - Sizes live in `metrics` (`engine/render/src/geometry.ts`), in CSS pixels: a cell is 36 px square,
   values are 14 px and small labels 12 px.
+- Names, indices, region outlines and invariant shading use the interface greys in `ink`, never a
+  role colour.
 - Layout cannot measure text, so it assumes a monospace font that advances 0.6 em per character,
   close enough for the 6 px padding inside cells and slots to absorb.
 

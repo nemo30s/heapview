@@ -1,10 +1,11 @@
 import { describe, expect, it } from "vitest";
 import { carets } from "./caret";
 import { cellRow } from "./cell-row";
-import { edgePoint, inset, metrics, union, viewBox } from "./geometry";
+import { edgePoint, inset, metrics, textWidth, union, viewBox } from "./geometry";
 import { node, nullLabel } from "./node";
 import { pointer } from "./pointer";
 import { region } from "./region";
+import { labelBox, sceneBounds } from "./scene";
 
 const square = { x: 100, y: 100, width: 40, height: 20 };
 
@@ -159,7 +160,34 @@ describe("region", () => {
 
   it("shades an invariant with the label underneath", () => {
     const r = region("sorted", "sorted", [square], { variant: "shade" });
-    expect(r.rect).toEqual(inset(square, -2));
+    expect(r.rect).toEqual(inset(square, -metrics.shadePadding));
     expect(r.label.at.y).toBeGreaterThan(r.rect.y + r.rect.height);
+  });
+});
+
+describe("sceneBounds", () => {
+  it("covers shapes and the labels around them", () => {
+    const row = cellRow([{ key: "a", value: "1" }]);
+    const [cell] = row.cells;
+    if (cell === undefined) throw new Error("row has one cell");
+    const [caret] = carets([{ key: "it", label: "iterator", target: cell.rect }]);
+    if (caret === undefined) throw new Error("one caret");
+    const box = sceneBounds({ rows: [row], carets: [caret] });
+    expect(box.x).toBeLessThan(0);
+    expect(box.y).toBe(labelBox(caret.label).y);
+    expect(box.y + box.height).toBe(row.bounds.height);
+  });
+
+  it("measures labels from their anchor", () => {
+    const at = { x: 100, y: 50 };
+    const width = textWidth("abcd", "small");
+    expect(labelBox({ text: "abcd", at, anchor: "start", size: "small" }).x).toBe(100);
+    expect(labelBox({ text: "abcd", at, anchor: "middle", size: "small" }).x).toBe(100 - width / 2);
+    expect(labelBox({ text: "abcd", at, anchor: "end", size: "small" })).toEqual({
+      x: 100 - width,
+      y: 50 - metrics.smallFontSize / 2,
+      width,
+      height: metrics.smallFontSize,
+    });
   });
 });

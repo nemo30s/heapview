@@ -44,6 +44,7 @@ export const metrics = {
   arrowLength: 8,
   arrowHalfWidth: 4,
   regionPadding: 12,
+  shadePadding: 6,
   regionLabelHeight: 20,
 } as const;
 
