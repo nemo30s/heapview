@@ -13,13 +13,17 @@ Live at <https://nemo30s.github.io/heapview/>.
 
 ## Quick start
 
-Requires Node 26 (see `.node-version`) and pnpm 12.
+Requires Node 26 (see `.node-version`) and pnpm 12 for the site, and a C++23 compiler (GCC 16 is the
+reference) plus Python for the C++ engine.
 
 ```sh
 git clone https://github.com/nemo30s/heapview.git
 cd heapview
 pnpm install
 pnpm dev    # http://localhost:4321/heapview/
+
+python3 -m pip install -r tools/requirements.txt   # pinned CMake, Ninja, clang-format, clang-tidy
+cmake --workflow --preset debug                    # build and test the C++ engine
 ```
 
 ## How it works
