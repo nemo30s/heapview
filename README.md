@@ -1,0 +1,38 @@
+# Heapview
+
+Free, open-source pages that show data structures, algorithms and their cost, driven by real C++.
+
+Each topic page has a visual you understand at a glance, the C++ that drives it, and its cost in time
+and bytes. Byte counts are for x86-64, libstdc++ 16 and glibc malloc, and every claim links to its
+source.
+
+**Status:** pre-release. v0.1 (vector, hash set, binary heap, binary search) is tracked in the
+[v0.1 milestone](https://github.com/nemo30s/heapview/milestone/1).
+
+## Quick start
+
+Requires Node 26 (see `.node-version`) and pnpm 12.
+
+```sh
+git clone https://github.com/nemo30s/heapview.git
+cd heapview
+pnpm install
+pnpm lint && pnpm typecheck
+```
+
+## How it works
+
+Instrumented C++ containers (`hv::vector`, `hv::unordered_set`, ...) model libstdc++ and record a trace
+of events while they run. The site replays that trace as the visual, the highlighted code line and the
+cost counters, so they can never disagree. See [the blueprint](docs/blueprint.md) for the full design.
+
+## Docs
+
+- [Blueprint](docs/blueprint.md): goals, visual language, page anatomy, architecture, plan
+- [Architecture decisions](docs/adr/)
+- [Contributing](CONTRIBUTING.md), [Code of conduct](CODE_OF_CONDUCT.md), [Security](SECURITY.md)
+
+## Licence
+
+Code is under the [MIT licence](LICENSE). Written content (`content/**/*.md` and `docs/`) is under
+[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
