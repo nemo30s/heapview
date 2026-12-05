@@ -17,6 +17,22 @@ pnpm build       # static site in site/dist
 pnpm dev         # local site at http://localhost:4321/heapview/
 ```
 
+### C++
+
+GCC 16 is the reference compiler; CI also builds with Clang. Tools are pinned in
+`tools/requirements.txt` (install them into a virtual environment).
+
+```sh
+cmake --workflow --preset debug      # configure, build, test
+cmake --workflow --preset sanitize   # the same under AddressSanitizer and UndefinedBehaviorSanitizer
+git ls-files '*.cpp' '*.hpp' | xargs clang-format -i
+git ls-files '*.cpp' | xargs clang-tidy -p build/debug
+```
+
+Trace snapshots in `*/tests/snapshots/` are written by the C++ tests and validated against
+`trace.schema.json` by the TypeScript tests. After an intended change to emitted events, rerun the
+tests with `HV_UPDATE_SNAPSHOTS=1` and explain the snapshot diff in the pull request.
+
 ## Adding a topic
 
 A topic is one folder, `content/<section>/<id>/`, where `<section>` is the URL segment of its
