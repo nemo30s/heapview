@@ -14,7 +14,7 @@ import {
   type Scene,
 } from "@heapview/render";
 import type { TraceEvent } from "@heapview/trace";
-import type { CostTable, Counter, TopicVisual } from "../../types";
+import type { CostTable, Counter, Operation, TopicVisual } from "../../types";
 
 /**
  * Draws the trace of content/ds/hash-set/examples/basic.cpp: `call` constructs the set, `alloc`
@@ -677,16 +677,27 @@ function relinks(events: readonly TraceEvent[]): boolean[] {
   });
 }
 
+/**
+ * The constructor, then one insert per key: each insert starts by hashing its key, and a rehash
+ * belongs to the insert that triggered it.
+ */
+export function operations(events: readonly TraceEvent[]): Operation[] {
+  const starts = events.flatMap((e, i) => {
+    if (e.kind === "call") return [{ name: "s(5)", first: i + 1 }];
+    if (e.kind === "hash") return [{ name: `insert(${int(e, "key")})`, first: i + 1 }];
+    return [];
+  });
+  return starts.map((s, j) => ({ ...s, last: (starts[j + 1]?.first ?? events.length + 1) - 1 }));
+}
+
 /** Per operation, the constructor and then each insert, the work done up to `step`. */
 export function cost(events: readonly TraceEvent[], step: number): CostTable {
   const relink = relinks(events);
-  const rows: { operation: string; counts: number[] }[] = [];
+  const rows = operations(events)
+    .filter((op) => op.first <= step)
+    .map((op) => ({ operation: op.name, first: op.first, counts: [0, 0, 0, 0] }));
   events.slice(0, step).forEach((e, i) => {
-    if (e.kind === "call") rows.push({ operation: "s(5)", counts: [0, 0, 0, 0] });
-    if (e.kind === "hash") {
-      rows.push({ operation: `insert(${int(e, "key")})`, counts: [0, 0, 0, 0] });
-    }
-    const counts = rows.at(-1)?.counts;
+    const counts = rows.findLast((r) => r.first <= i + 1)?.counts;
     if (counts === undefined) return;
     const add = (column: number, n: number) => {
       counts[column] = (counts[column] ?? 0) + n;
@@ -700,7 +711,7 @@ export function cost(events: readonly TraceEvent[], step: number): CostTable {
   });
   return {
     columns: ["comparisons", "allocations", "bytes allocated", "nodes relinked"],
-    rows,
+    rows: rows.map(({ operation, counts }) => ({ operation, counts })),
     current: rows.length === 0 ? undefined : rows.length - 1,
   };
 }
@@ -737,6 +748,7 @@ export const visual: TopicVisual = {
     `Insert ${values(input).join(", ")} into std::unordered_set<int> s(5), made with a hint of 5 buckets.`,
   caption,
   interesting: (event) => event.kind === "compare" || event.kind === "rehash",
+  operations,
   scene: (view, events, step) =>
     view === "memory" ? memoryScene(events, step) : conceptScene(events, step),
   title: (view, input) => {

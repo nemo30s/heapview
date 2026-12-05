@@ -1,8 +1,9 @@
 <script lang="ts">
 import type { CostTable as Cost, Counter } from "@heapview/content/types";
-import { camera, type Scene, sceneBounds } from "@heapview/render";
+import type { Scene } from "@heapview/render";
 import type { TraceEvent } from "@heapview/trace";
 import { untrack } from "svelte";
+import { runCamera } from "../../lib/camera";
 import { formatData } from "../../lib/heapview";
 import {
   baseInterval,
@@ -69,14 +70,7 @@ const captions = $derived([startCaption, ...events.map((_, i) => caption(events,
 const event = $derived(player.step > 0 ? events[player.step - 1] : undefined);
 const line = $derived(event?.file === source.file ? event.line : undefined);
 // The camera moves only when an allocation appears or is freed (blueprint, rule 3).
-const shot = $derived(
-  cost === undefined
-    ? camera(
-        Array.from({ length: events.length + 1 }, (_, step) => sceneBounds(scene(step))),
-        [false, ...events.map((e) => e.kind === "alloc" || e.kind === "free")],
-      )
-    : undefined,
-);
+const shot = $derived(cost === undefined ? runCamera(events, scene) : undefined);
 const view = $derived(shot?.views[player.step]);
 
 function act(action: PlayerAction) {

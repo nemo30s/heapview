@@ -1,3 +1,38 @@
+---
+story:
+  - title: A bucket for every key
+    text: >-
+      A hash set keeps an array of buckets. To store a key it turns the key into a number, its
+      hash, and divides by the number of buckets. The remainder picks the bucket.
+    code: "s.insert(42);  // 42 % 5 = 2"
+    plays: insert(42)
+  - title: Two keys, one bucket
+    text: >-
+      7 % 5 is also 2. Two keys landing in the same bucket is called a collision. The set compares
+      7 with the key already there, sees it is new, and puts it at the front of that bucket.
+    code: "s.insert(7);   // 7 % 5 = 2 again"
+    plays: insert(7)
+  - title: Longer chains, more checks
+    text: >-
+      19 and 3 get buckets of their own. Then 12 also lands in bucket 2 and has to be compared
+      with both 7 and 42. Every extra key in a bucket is extra work, so a hash set keeps its
+      buckets short.
+    code: "s.insert(12);  // 2 comparisons"
+    plays: insert(12)
+  - title: Too full? Grow, and sort every key again
+    text: >-
+      Adding 30 would put 6 keys in 5 buckets. Instead the set makes a bigger array of 11 buckets
+      and puts every key in its new bucket, since a key's bucket depends on the bucket count. The
+      keys' nodes stay where they are in memory; only the links change.
+    code: "s.insert(30);  // 5 → 11 buckets"
+    plays: insert(30)
+  - title: Why it is fast
+    text: >-
+      Now no bucket holds more than 2 keys. To find a key, the set works out one bucket and checks
+      a key or two, however many keys it holds. That is what O(1) on average means. The catch: if
+      many keys share one bucket, it slows down to checking them all.
+---
+
 ## How it works
 
 A `std::unordered_set` keeps each key in a node of its own and finds it by hashing. The player

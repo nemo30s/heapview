@@ -27,6 +27,18 @@ export interface CostTable {
 }
 
 /**
+ * One call in the example program, such as `insert(12)`, and the steps its events fill: the step
+ * that ends with its first event to the step that ends with its last. A story chapter names the
+ * operation it plays, never a step number, so a change to the trace cannot silently break it.
+ */
+export interface Operation {
+  /** The call as the program writes it, without the object, such as `insert(12)`. */
+  readonly name: string;
+  readonly first: number;
+  readonly last: number;
+}
+
+/**
  * What a topic's visual.ts exports: how to run its example and how to draw and caption each step
  * of the trace. The page owns the player; the topic only maps events to pictures and words.
  */
@@ -45,6 +57,8 @@ export interface TopicVisual {
   caption(events: readonly TraceEvent[], i: number): string;
   /** Whether "Next interesting" stops at the step that ends with this event. */
   interesting(event: TraceEvent): boolean;
+  /** The calls of the run in order, which together cover every event. */
+  operations(events: readonly TraceEvent[]): readonly Operation[];
   /** The picture after `step` events in `view`. */
   scene(view: string, events: readonly TraceEvent[], step: number): Scene;
   /** What the picture shows, for screen readers. */

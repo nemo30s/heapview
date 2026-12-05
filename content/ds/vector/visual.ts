@@ -11,7 +11,7 @@ import {
   type Scene,
 } from "@heapview/render";
 import type { TraceEvent } from "@heapview/trace";
-import type { TopicVisual } from "../../types";
+import type { Operation, TopicVisual } from "../../types";
 
 /**
  * Draws the trace of content/ds/vector/examples/basic.cpp: `call` constructs the vector, then each
@@ -285,6 +285,25 @@ function values(input: string): string[] {
   return input.split(/[\s,]+/).filter((t) => t !== "");
 }
 
+/**
+ * The constructor, then one push_back per value. A push_back starts by allocating a bigger block
+ * when the vector is full, or else by writing the value into spare capacity; either way it writes
+ * the value it was called with.
+ */
+export function operations(events: readonly TraceEvent[]): Operation[] {
+  const starts = events.flatMap((e, i) => {
+    if (e.kind === "call") return [{ first: i + 1 }];
+    const begins = e.kind === "alloc" || (e.kind === "write" && events[i - 1]?.kind !== "alloc");
+    return begins ? [{ first: i + 1 }] : [];
+  });
+  return starts.map((s, j) => {
+    const last = (starts[j + 1]?.first ?? events.length + 1) - 1;
+    const written = events.slice(s.first - 1, last).find((e) => e.kind === "write");
+    const name = written === undefined ? "v" : `push_back(${int(written, "value")})`;
+    return { name, first: s.first, last };
+  });
+}
+
 /** The vector topic's visual: Concept and Memory views of push_back. */
 export const visual: TopicVisual = {
   entry: "hv_vector_push_back",
@@ -297,6 +316,7 @@ export const visual: TopicVisual = {
   startCaption: (input) => `Push ${values(input).join(", ")} onto an empty std::vector<int> v.`,
   caption,
   interesting: (event) => event.kind === "alloc",
+  operations,
   scene: (view, events, step) =>
     view === "memory" ? memoryScene(events, step) : conceptScene(events, step),
   title: (view, input) =>
