@@ -78,6 +78,16 @@ TEST_CASE("emit rejects what the schema rejects") {
     CHECK(s.events().size() == 1);
 }
 
+TEST_CASE("a session stops recording at its limit and says so") {
+    const session s{2};
+    for (std::int64_t i = 0; i < 3; ++i) {
+        emit(kind::visit, {{"node", i}});
+    }
+    CHECK(s.events().size() == 2);
+    CHECK(s.truncated());
+    CHECK_THAT(s.json(), Catch::Matchers::StartsWith(R"({"version":1,"truncated":true,)"));
+}
+
 TEST_CASE("json escapes quotes, backslashes and control characters") {
     const session s;
     emit(kind::write, {{"text", std::string{"a\"b\\c\n\x01"}}});

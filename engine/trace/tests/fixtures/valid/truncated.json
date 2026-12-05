@@ -1,0 +1,7 @@
+{
+  "version": 1,
+  "truncated": true,
+  "events": [
+    { "kind": "visit", "file": "content/algo/bfs/impl.hpp", "line": 12, "data": { "node": 0 } }
+  ]
+}

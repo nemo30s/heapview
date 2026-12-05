@@ -43,6 +43,9 @@ must be written down once and checked on both sides.
 - **Which fields a kind carries** is added to the schema by the first topic that uses the kind, for
   example `alloc` with the vector topic. Until then `data` is open.
 
+**Limit.** A session keeps at most 10,000 events (blueprint: traces stop at about 10,000) and then
+sets `truncated`, so the page can say the run was cut short and switch to aggregate views.
+
 **Versioning.** `version` is the major version. Adding a kind, an optional field or a per-kind field
 specification keeps version 1. Removing or renaming anything, or changing what a value means, bumps
 it, and the reader rejects versions it does not know.
@@ -50,7 +53,9 @@ it, and the reader rejects versions it does not know.
 **Single source of truth.** The schema is the contract:
 
 - TypeScript types in `engine/trace/types/trace.ts` are generated from it with
-  json-schema-to-typescript (`pnpm generate`); CI fails if the committed file is stale.
+  json-schema-to-typescript, and `engine/trace/types/validate.js` is the schema compiled by Ajv into a
+  dependency-free validator the browser runs on every trace (`pnpm generate`); CI fails if either
+  committed file is stale.
 - The C++ writer's output is compared against committed snapshots in `engine/trace/tests/snapshots/`,
   and the TypeScript tests validate every snapshot against the schema with Ajv. Together they check
   that the C++ emits valid traces without a JSON Schema library in C++.

@@ -11,9 +11,15 @@
       "description": "Major version of this format. Additive changes keep it; anything else bumps it.",
       "const": 1
     },
+    "truncated": {
+      "description": "True when the run emitted more events than the trace limit (about 10,000) and the rest were dropped.",
+      "type": "boolean"
+    },
     "events": {
       "type": "array",
-      "items": { "$ref": "#/$defs/event" }
+      "items": {
+        "$ref": "#/$defs/event"
+      }
     }
   },
   "$defs": {
@@ -23,7 +29,9 @@
       "additionalProperties": false,
       "required": ["kind", "file", "line", "data"],
       "properties": {
-        "kind": { "$ref": "#/$defs/kind" },
+        "kind": {
+          "$ref": "#/$defs/kind"
+        },
         "file": {
           "description": "Repository-relative path of the source file that emitted the event.",
           "type": "string",
@@ -37,8 +45,12 @@
         "data": {
           "description": "Named values the caption and the visual need for this event.",
           "type": "object",
-          "propertyNames": { "pattern": "^[a-z][a-z0-9_]*$" },
-          "additionalProperties": { "$ref": "#/$defs/value" }
+          "propertyNames": {
+            "pattern": "^[a-z][a-z0-9_]*$"
+          },
+          "additionalProperties": {
+            "$ref": "#/$defs/value"
+          }
         }
       }
     },
@@ -66,9 +78,17 @@
       "title": "TraceValue",
       "description": "Integers stay within ±(2^53 − 1) so JavaScript reads them exactly; wider values, such as 64-bit hashes, are written as decimal strings.",
       "anyOf": [
-        { "type": "integer", "minimum": -9007199254740991, "maximum": 9007199254740991 },
-        { "type": "string" },
-        { "type": "boolean" }
+        {
+          "type": "integer",
+          "minimum": -9007199254740991,
+          "maximum": 9007199254740991
+        },
+        {
+          "type": "string"
+        },
+        {
+          "type": "boolean"
+        }
       ]
     }
   }

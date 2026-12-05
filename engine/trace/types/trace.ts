@@ -29,6 +29,10 @@ export interface Trace {
    * Major version of this format. Additive changes keep it; anything else bumps it.
    */
   version: 1;
+  /**
+   * True when the run emitted more events than the trace limit (about 10,000) and the rest were dropped.
+   */
+  truncated?: boolean;
   events: TraceEvent[];
 }
 export interface TraceEvent {

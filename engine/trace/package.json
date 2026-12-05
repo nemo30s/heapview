@@ -5,10 +5,11 @@
   "type": "module",
   "exports": {
     ".": "./types/trace.ts",
+    "./validate": "./types/validate.js",
     "./schema": "./trace.schema.json"
   },
   "scripts": {
-    "generate": "json2ts --input trace.schema.json --output types/trace.ts --bannerComment \"// Generated from trace.schema.json by 'pnpm generate'. Do not edit.\" --additionalProperties false && biome format --write types/trace.ts",
+    "generate": "json2ts --input trace.schema.json --output types/trace.ts --bannerComment \"// Generated from trace.schema.json by 'pnpm generate'. Do not edit.\" --additionalProperties false && node scripts/generate-validator.ts && biome format --write types",
     "typecheck": "tsc --noEmit -p .",
     "test": "vitest run"
   },
