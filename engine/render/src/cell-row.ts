@@ -1,0 +1,80 @@
+import { type Label, metrics, type Rect, textWidth } from "./geometry";
+import type { Role } from "./roles";
+
+/** `value` holds an element, `spare` is capacity not yet in use, `padding` is unused bytes. */
+export type CellKind = "value" | "spare" | "padding";
+
+/** One cell to lay out. `key` names the element, so it keeps its box from step to step. */
+export interface CellSpec {
+  readonly key: string;
+  readonly value?: string;
+  readonly role?: Role;
+  readonly kind?: CellKind;
+}
+
+export interface CellBox {
+  readonly key: string;
+  readonly kind: CellKind;
+  readonly role: Role;
+  readonly rect: Rect;
+  readonly value?: Label;
+  readonly index?: Label;
+}
+
+export interface CellRowLayout {
+  readonly cells: readonly CellBox[];
+  readonly bounds: Rect;
+}
+
+export interface CellRowOptions {
+  readonly x?: number;
+  readonly y?: number;
+  /** Index under each value and spare cell, counted from 0; padding cells have none. */
+  readonly indices?: boolean;
+}
+
+/**
+ * Contiguous memory: cells touching in one row, in address order. Every cell in a row has the
+ * same width, which grows past a square only when a value would not fit.
+ * @throws RangeError if two cells share a key.
+ */
+export function cellRow(cells: readonly CellSpec[], options: CellRowOptions = {}): CellRowLayout {
+  const { x = 0, y = 0, indices = true } = options;
+  if (new Set(cells.map((c) => c.key)).size !== cells.length) {
+    throw new RangeError("cell keys must be unique within a row");
+  }
+  const widest = Math.max(0, ...cells.map((c) => textWidth(c.value ?? "")));
+  const width = Math.max(metrics.cell, Math.ceil(widest + 2 * metrics.textPadding));
+  let index = 0;
+  const boxes = cells.map((spec, i): CellBox => {
+    const kind = spec.kind ?? "value";
+    const rect = { x: x + i * width, y, width, height: metrics.cell };
+    const cx = rect.x + width / 2;
+    const box: CellBox = { key: spec.key, kind, role: spec.role ?? "neutral", rect };
+    const value: Label | undefined =
+      spec.value === undefined
+        ? undefined
+        : {
+            text: spec.value,
+            at: { x: cx, y: y + metrics.cell / 2 },
+            anchor: "middle",
+            size: "value",
+          };
+    const indexLabel: Label | undefined =
+      indices && kind !== "padding"
+        ? {
+            text: String(index++),
+            at: { x: cx, y: y + metrics.cell + metrics.indexHeight / 2 },
+            anchor: "middle",
+            size: "small",
+          }
+        : undefined;
+    return {
+      ...box,
+      ...(value === undefined ? {} : { value }),
+      ...(indexLabel === undefined ? {} : { index: indexLabel }),
+    };
+  });
+  const height = metrics.cell + (indices ? metrics.indexHeight : 0);
+  return { cells: boxes, bounds: { x, y, width: width * cells.length, height } };
+}

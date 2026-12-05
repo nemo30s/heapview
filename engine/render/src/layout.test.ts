@@ -1,0 +1,165 @@
+import { describe, expect, it } from "vitest";
+import { carets } from "./caret";
+import { cellRow } from "./cell-row";
+import { edgePoint, inset, metrics, union, viewBox } from "./geometry";
+import { node, nullLabel } from "./node";
+import { pointer } from "./pointer";
+import { region } from "./region";
+
+const square = { x: 100, y: 100, width: 40, height: 20 };
+
+describe("geometry", () => {
+  it("unions and insets rectangles", () => {
+    const u = union([square, { x: 0, y: 150, width: 10, height: 10 }]);
+    expect(u).toEqual({ x: 0, y: 100, width: 140, height: 60 });
+    expect(inset(u, -5)).toEqual({ x: -5, y: 95, width: 150, height: 70 });
+    expect(() => union([])).toThrow(RangeError);
+    expect(viewBox([square], 4)).toBe("96 96 48 28");
+  });
+
+  it("finds where a line from the centre leaves a rectangle", () => {
+    expect(edgePoint(square, { x: 300, y: 110 })).toEqual({ x: 140, y: 110 });
+    expect(edgePoint(square, { x: 120, y: 0 })).toEqual({ x: 120, y: 100 });
+    expect(edgePoint(square, { x: 160, y: 130 })).toEqual({ x: 140, y: 120 });
+  });
+});
+
+describe("cellRow", () => {
+  const row = cellRow(
+    [
+      { key: "a", value: "3" },
+      { key: "b", value: "1", role: "active" },
+      { key: "pad", kind: "padding" },
+      { key: "s", kind: "spare" },
+    ],
+    { x: 10, y: 20 },
+  );
+
+  it("draws contiguous memory as square cells that touch", () => {
+    const rects = row.cells.map((c) => c.rect);
+    for (const [i, r] of rects.entries()) {
+      expect(r).toEqual({
+        x: 10 + i * metrics.cell,
+        y: 20,
+        width: metrics.cell,
+        height: metrics.cell,
+      });
+    }
+    expect(row.bounds).toEqual({
+      x: 10,
+      y: 20,
+      width: 4 * metrics.cell,
+      height: metrics.cell + metrics.indexHeight,
+    });
+  });
+
+  it("numbers value and spare cells but not padding", () => {
+    expect(row.cells.map((c) => c.index?.text)).toEqual(["0", "1", undefined, "2"]);
+    expect(row.cells.map((c) => c.kind)).toEqual(["value", "value", "padding", "spare"]);
+    expect(row.cells.map((c) => c.role)).toEqual(["neutral", "active", "neutral", "neutral"]);
+  });
+
+  it("widens every cell equally when one value would not fit", () => {
+    const wide = cellRow(
+      [
+        { key: "a", value: "1" },
+        { key: "b", value: "123456789" },
+      ],
+      { indices: false },
+    );
+    const [a, b] = wide.cells;
+    expect(a?.rect.width).toBeGreaterThan(metrics.cell);
+    expect(a?.rect.width).toBe(b?.rect.width);
+    expect(b?.rect.x).toBe(a?.rect.width);
+    expect(wide.bounds.height).toBe(metrics.cell);
+  });
+
+  it("is deterministic and rejects duplicate keys", () => {
+    const spec = [{ key: "x", value: "7" }];
+    expect(cellRow(spec)).toEqual(cellRow(spec));
+    expect(() => cellRow([{ key: "x" }, { key: "x" }])).toThrow(RangeError);
+  });
+});
+
+describe("node", () => {
+  const n = node(
+    "n1",
+    [
+      { name: "next", value: { to: null } },
+      { name: "value", value: "42", role: "changed" },
+      { name: "prev", value: { to: "n0" } },
+    ],
+    { x: 5, y: 5, role: "active" },
+  );
+
+  it("stacks fields with slots inside the box", () => {
+    expect(n.fields.map((f) => f.slot.y)).toEqual(
+      [0, 1, 2].map((i) => 5 + metrics.textPadding + i * metrics.cell),
+    );
+    for (const f of n.fields) {
+      expect(union([n.rect, f.slot])).toEqual(n.rect);
+    }
+    expect(n.role).toBe("active");
+    expect(n.fields[1]?.role).toBe("changed");
+  });
+
+  it("shows null as ⌀ and keeps a pointer's target", () => {
+    expect(n.fields.map((f) => f.value.text)).toEqual([nullLabel, "42", ""]);
+    expect(n.fields.map((f) => f.to)).toEqual([undefined, undefined, "n0"]);
+  });
+});
+
+describe("pointer", () => {
+  it("ends with its tip on the target's edge", () => {
+    const p = pointer("p", { x: 0, y: 110 }, square, "active");
+    expect(p.head[0]).toEqual({ x: 100, y: 110 });
+    expect(p.to).toEqual({ x: 100 - metrics.arrowLength, y: 110 });
+    expect(p.head[1]).toEqual({ x: p.to.x, y: 110 + metrics.arrowHalfWidth });
+    expect(p.role).toBe("active");
+  });
+
+  it("rejects a pointer that starts inside its target", () => {
+    expect(() => pointer("p", { x: 120, y: 110 }, square)).toThrow(RangeError);
+  });
+});
+
+describe("carets", () => {
+  const [cellA, cellB] = cellRow([{ key: "a" }, { key: "b" }]).cells.map((c) => c.rect);
+  if (cellA === undefined || cellB === undefined) throw new Error("row has two cells");
+
+  it("points at a cell from above or below its index", () => {
+    const [up, down] = carets([
+      { key: "i", label: "i", target: cellA },
+      { key: "j", label: "j", target: cellA, side: "below" },
+    ]);
+    expect(up?.head[0]).toEqual({ x: cellA.x + cellA.width / 2, y: -2 });
+    expect(up?.label.at.y).toBeLessThan(up?.head[1].y ?? 0);
+    expect(down?.head[0].y).toBe(metrics.cell + metrics.indexHeight + 2);
+    expect(down?.label.at.y).toBeGreaterThan(down?.head[1].y ?? 0);
+  });
+
+  it("stacks carets that share a cell and side", () => {
+    const [i, j, k] = carets([
+      { key: "i", label: "i", target: cellA },
+      { key: "j", label: "j", target: cellA },
+      { key: "k", label: "k", target: cellB },
+    ]);
+    expect((i?.head[0].y ?? 0) - (j?.head[0].y ?? 0)).toBe(metrics.caretStep);
+    expect(k?.head[0].y).toBe(i?.head[0].y);
+  });
+});
+
+describe("region", () => {
+  it("frames its contents with the label inside the top", () => {
+    const r = region("heap", "heap", [square]);
+    expect(union([r.rect, inset(square, -metrics.regionPadding)])).toEqual(r.rect);
+    expect(r.label.at.y).toBeLessThan(square.y);
+    expect(r.label.at.y).toBeGreaterThan(r.rect.y);
+  });
+
+  it("shades an invariant with the label underneath", () => {
+    const r = region("sorted", "sorted", [square], { variant: "shade" });
+    expect(r.rect).toEqual(inset(square, -2));
+    expect(r.label.at.y).toBeGreaterThan(r.rect.y + r.rect.height);
+  });
+});

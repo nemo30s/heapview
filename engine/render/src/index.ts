@@ -1,0 +1,36 @@
+/**
+ * The visual vocabulary as pure layout functions: data in, positions out. Svelte components
+ * only draw these layouts, so every picture is decided here and tested without a DOM.
+ */
+export { type CaretLayout, type CaretSpec, carets } from "./caret";
+export {
+  type CellBox,
+  type CellKind,
+  type CellRowLayout,
+  type CellRowOptions,
+  type CellSpec,
+  cellRow,
+} from "./cell-row";
+export {
+  center,
+  edgePoint,
+  inset,
+  type Label,
+  metrics,
+  type Point,
+  type Rect,
+  textWidth,
+  union,
+  viewBox,
+} from "./geometry";
+export {
+  type FieldBox,
+  type FieldSpec,
+  type FieldValue,
+  type NodeLayout,
+  node,
+  nullLabel,
+} from "./node";
+export { type PointerLayout, pointer } from "./pointer";
+export { type RegionLayout, type RegionVariant, region } from "./region";
+export { palette, type Role, type RoleStyle, roleCss, roles, type Swatch } from "./roles";

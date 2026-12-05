@@ -1,0 +1,17 @@
+{
+  "name": "@heapview/render",
+  "private": true,
+  "description": "The visual vocabulary: pure layout functions for cells, nodes, pointers, carets and regions.",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit -p .",
+    "test": "vitest run"
+  },
+  "devDependencies": {
+    "typescript": "7.0.2",
+    "vitest": "5.1.2"
+  }
+}
