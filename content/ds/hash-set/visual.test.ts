@@ -265,3 +265,22 @@ describe("hash set views", () => {
     expect(roles(31)).toEqual(["neutral", "neutral", "neutral", "neutral", "changed"]);
   });
 });
+
+describe("hash set operations", () => {
+  it("names the constructor and each insert, with the rehash inside insert(30)", () => {
+    const ops = visual.operations(events);
+    expect(ops.map((o) => o.name)).toEqual([
+      "s(5)",
+      "insert(42)",
+      "insert(7)",
+      "insert(19)",
+      "insert(3)",
+      "insert(12)",
+      "insert(30)",
+    ]);
+    const rehash = events.findIndex((e) => e.kind === "rehash") + 1;
+    const last = ops.at(-1);
+    expect(rehash).toBeGreaterThanOrEqual(last?.first ?? Number.POSITIVE_INFINITY);
+    expect(last?.last).toBe(events.length);
+  });
+});

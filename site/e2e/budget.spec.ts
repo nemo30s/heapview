@@ -8,11 +8,13 @@ import { expect, test } from "@playwright/test";
  * on 5 December 2026 from what the pages loaded then, plus about 10%: index pages 21.2 KiB of
  * JavaScript and 179.6 KiB of fonts; topic pages 161.3 KiB of JavaScript, 194.1 KiB of fonts and
  * a 14.4 KiB WebAssembly module. The search index loads only when search opens and is not counted.
- * Raise a number only with a reason in the pull request.
+ * Raise a number only with a reason in the pull request. Topic page HTML went from 14 to 18 KiB
+ * on 5 December 2026 for the story, whose chapters and first picture are in the page so they read
+ * without script: 15.9 KiB then.
  */
 const budget = {
   index: { html: 8, css: 3, js: 24, font: 198 },
-  topic: { html: 14, css: 3, js: 178, font: 214, wasm: 16 },
+  topic: { html: 18, css: 3, js: 178, font: 214, wasm: 16 },
 } as const satisfies Record<string, Partial<Record<Kind, number>>>;
 
 type Kind = "html" | "css" | "js" | "font" | "wasm";

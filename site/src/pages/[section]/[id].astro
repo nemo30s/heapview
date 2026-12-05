@@ -1,9 +1,11 @@
 ---
 import { render } from "astro:content";
 import TopicPlayer from "../../components/player/TopicPlayer.svelte";
+import Story from "../../components/Story.svelte";
 import Base from "../../layouts/Base.astro";
 import { categoryOf } from "../../lib/categories";
 import { type LoadedTopic, loadTopics } from "../../lib/content";
+import { storyRun } from "../../lib/frames";
 import { assetPath, repoUrl, withBase } from "../../lib/links";
 import { assertProseSections } from "../../lib/sections";
 
@@ -39,6 +41,9 @@ const loadVisual = visuals[`../../../../content/${entry.id}/visual.ts`];
 const source = loadVisual && (await loadVisual()).visual.source;
 const loadSource = source && sources[`../../../../${source}`];
 const sourceText = loadSource ? await loadSource() : undefined;
+// The story plays the example's snapshot, so it is drawn at build time and fails the build when a
+// chapter names an operation the example does not call.
+const story = loadVisual && storyRun(entry.id, prose.data.story);
 ---
 
 <Base title={`${topic.title} · Heapview`} description={topic.summary} indexed>
@@ -55,6 +60,8 @@ const sourceText = loadSource ? await loadSource() : undefined;
     <p><code data-pagefind-meta="cpp" data-pagefind-weight="10">{topic.cpp.type}</code> in <code>{topic.cpp.header}</code></p>
     <p>{topic.summary}</p>
   </header>
+
+  {story && <Story client:load topic={entry.id} {...story} />}
 
   <section aria-labelledby="at-a-glance">
     <h2 id="at-a-glance">At a glance</h2>

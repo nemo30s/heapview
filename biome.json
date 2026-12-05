@@ -45,6 +45,12 @@
       }
     },
     {
+      "includes": ["content/**/index.md"],
+      "formatter": {
+        "enabled": false
+      }
+    },
+    {
       "includes": ["engine/trace/types/validate.js"],
       "linter": {
         "enabled": false

@@ -154,3 +154,22 @@ describe("vector scenes", () => {
     expect(memoryScene(events, 0).nodes).toHaveLength(1);
   });
 });
+
+describe("vector operations", () => {
+  it("names the constructor and each push_back, covering every event", () => {
+    const ops = visual.operations(events);
+    expect(ops.map((o) => o.name)).toEqual([
+      "v",
+      "push_back(3)",
+      "push_back(1)",
+      "push_back(4)",
+      "push_back(1)",
+      "push_back(5)",
+    ]);
+    expect(ops[0]?.first).toBe(1);
+    expect(ops.at(-1)?.last).toBe(events.length);
+    ops.slice(1).forEach((o, i) => {
+      expect(o.first).toBe((ops[i]?.last ?? 0) + 1);
+    });
+  });
+});

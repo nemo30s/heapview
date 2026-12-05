@@ -71,8 +71,27 @@ category (`ds`, `algo`, ...). It holds:
 
 - `topic.yaml`: metadata, validated at build time by `site/src/lib/topic.ts`. Unknown keys fail the
   build, and complexity claims need a cppreference or standard source.
-- `index.md`: exactly three `##` sections, in this order: _How it works_, _When to use it, and when
-  not_, _Gotchas_. The other six sections of the page are built from `topic.yaml`.
+- `index.md`: the story in its frontmatter, then exactly three `##` sections, in this order: _How it
+  works_, _When to use it, and when not_, _Gotchas_. The other sections of the page are built from
+  `topic.yaml` and `visual.ts`.
+
+The story is three to six chapters for a reader who has never met the topic. Each has a `title`, a
+`text` of at most 60 words (`backticks` mark code), an optional one-line `code` from the example
+program, and `plays`, the operation it plays, as `visual.ts`'s `operations()` names it. A chapter
+plays from where the one before stopped to the end of its operation; the last chapter may name none
+and plays to the end. Name operations, never step numbers: the build fails when a chapter names one
+the example does not call.
+
+```yaml
+---
+story:
+  - title: Two keys, one bucket
+    text: >-
+      7 % 5 is also 2. Two keys landing in the same bucket is called a collision.
+    code: "s.insert(7);   // 7 % 5 = 2 again"
+    plays: insert(7)
+---
+```
 
 ## Workflow
 
