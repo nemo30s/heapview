@@ -1,0 +1,2 @@
+# Indexes the built site after astro build; only pages marked data-pagefind-body (topics) are results.
+site: dist

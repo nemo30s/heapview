@@ -1,4 +1,5 @@
 ---
+import TopicCard from "../../components/TopicCard.astro";
 import Base from "../../layouts/Base.astro";
 import type { Category } from "../../lib/categories";
 import { topicPath } from "../../lib/categories";
@@ -29,19 +30,15 @@ const base = import.meta.env.BASE_URL;
     </ol>
   </nav>
   <h1>{category.title}</h1>
-  <table>
-    <tbody>
-      {
-        topics.map(({ entry }) => (
-          <tr>
-            <td>
-              <a href={withBase(base, topicPath(category.id, entry.data.id))}>{entry.data.title}</a>
-            </td>
-            <td class="mono">{entry.data.cpp.type}</td>
-            <td>{entry.data.summary}</td>
-          </tr>
-        ))
-      }
-    </tbody>
-  </table>
+  <ul class="topic-grid">
+    {
+      topics.map((topic) => (
+        <TopicCard
+          topic={topic}
+          href={withBase(base, topicPath(category.id, topic.entry.data.id))}
+          level="h2"
+        />
+      ))
+    }
+  </ul>
 </Base>

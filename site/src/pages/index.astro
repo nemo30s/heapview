@@ -1,4 +1,5 @@
 ---
+import TopicCard from "../components/TopicCard.astro";
 import Base from "../layouts/Base.astro";
 import { topicPath } from "../lib/categories";
 import { groupByCategory, loadTopics } from "../lib/content";
@@ -12,47 +13,94 @@ const base = import.meta.env.BASE_URL;
   title="Heapview"
   description="Data structures, algorithms and their cost in time and bytes, visualized from real C++."
 >
-  <h1>Heapview</h1>
-  <p class="muted">
-    Data structures, algorithms and their cost in time and bytes, visualized from real C++.
-  </p>
+  <section class="intro">
+    <h1>Data structures and algorithms, drawn from real C++</h1>
+    <p class="lede">
+      Every picture is replayed from what the C++ did, step by step, with its cost in time and
+      bytes.
+    </p>
+    <button class="search-box" type="button" data-open-search>
+      <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true">
+        <circle cx="11" cy="11" r="7"></circle>
+        <path d="m20 20-3.5-3.5"></path>
+      </svg>
+      Search topics and C++ names
+    </button>
+  </section>
+
   {
     groups.map(({ category, topics }) => (
-      <section>
-        <h2>
+      <section class="family" aria-labelledby={`family-${category.path}`}>
+        <h2 id={`family-${category.path}`}>
           <a href={withBase(base, category.path)}>{category.title}</a>
         </h2>
-        <table>
-          <tbody>
-            {topics.map(({ entry }) => (
-              <tr>
-                <td>
-                  <a href={withBase(base, topicPath(category.id, entry.data.id))}>
-                    {entry.data.title}
-                  </a>
-                </td>
-                <td class="mono">{entry.data.cpp.type}</td>
-                <td>{entry.data.summary}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
+        <ul class="topic-grid">
+          {topics.map((topic) => (
+            <TopicCard
+              topic={topic}
+              href={withBase(base, topicPath(category.id, topic.entry.data.id))}
+              level="h3"
+            />
+          ))}
+        </ul>
       </section>
     ))
   }
-  <section>
-    <h2>Tools</h2>
-    <table>
-      <tbody>
-        <tr>
-          <td><a href={withBase(base, "tools/trace")}>Trace explorer</a></td>
-          <td>Run C++ compiled to WebAssembly and read the trace it records.</td>
-        </tr>
-        <tr>
-          <td><a href={withBase(base, "tools/primitives")}>Visual vocabulary</a></td>
-          <td>The shapes and colours every visual is drawn with.</td>
-        </tr>
-      </tbody>
-    </table>
-  </section>
 </Base>
+
+<style>
+  .intro {
+    padding: 56px 0 24px;
+  }
+
+  h1 {
+    max-width: 18ch;
+    margin: 0;
+    font-size: clamp(2.25rem, 6vw, 3.4rem);
+    line-height: 1.05;
+    letter-spacing: -0.02em;
+  }
+
+  .lede {
+    margin: 14px 0 26px;
+    color: var(--ink-2);
+    font-family: var(--font-display);
+    font-size: 1.35rem;
+    font-style: italic;
+    line-height: 1.45;
+  }
+
+  .search-box {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    width: min(100%, 560px);
+    height: 52px;
+    padding: 0 16px;
+    border: 1px solid var(--line-2);
+    border-radius: var(--r);
+    background: var(--surface);
+    color: var(--ink-3);
+    font: inherit;
+    cursor: pointer;
+  }
+
+  .search-box:hover {
+    color: var(--ink-2);
+  }
+
+  .search-box svg {
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 2;
+    stroke-linecap: round;
+  }
+
+  .family {
+    margin-top: 40px;
+  }
+
+  .family h2 a {
+    text-decoration: none;
+  }
+</style>

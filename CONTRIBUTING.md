@@ -53,11 +53,13 @@ tools/screenshots.sh --update   # rewrite them after an intended change
 Add the updated images to the pull request and say what changed in the picture.
 
 The end-to-end tests in `site/e2e/` load every built page in Chromium: they check it against
-WCAG 2.2 AA with axe in both themes, and test the header, skip link and theme toggle from the
-keyboard. With Docker running and the wasm preset built:
+WCAG 2.2 AA with axe in both themes, test the header, search, skip link and theme toggle from the
+keyboard, and compare the home page with its baselines in both themes. With Docker running and the
+wasm preset built:
 
 ```sh
-tools/e2e.sh
+tools/e2e.sh                      # run them
+tools/e2e.sh --update-snapshots   # rewrite the page baselines after an intended change
 ```
 
 ## Adding a topic

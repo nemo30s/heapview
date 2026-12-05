@@ -41,8 +41,8 @@ const loadSource = source && sources[`../../../../${source}`];
 const sourceText = loadSource ? await loadSource() : undefined;
 ---
 
-<Base title={`${topic.title} · Heapview`} description={topic.summary}>
-  <nav aria-label="Breadcrumbs">
+<Base title={`${topic.title} · Heapview`} description={topic.summary} indexed>
+  <nav aria-label="Breadcrumbs" data-pagefind-ignore>
     <ol class="inline-list">
       <li><a href={withBase(base, "")}>Home</a></li>
       <li><a href={withBase(base, category.path)}>{category.title}</a></li>
@@ -52,7 +52,7 @@ const sourceText = loadSource ? await loadSource() : undefined;
 
   <header>
     <h1>{topic.title}</h1>
-    <p><code>{topic.cpp.type}</code> in <code>{topic.cpp.header}</code></p>
+    <p><code data-pagefind-meta="cpp" data-pagefind-weight="10">{topic.cpp.type}</code> in <code>{topic.cpp.header}</code></p>
     <p>{topic.summary}</p>
   </header>
 
@@ -97,7 +97,7 @@ const sourceText = loadSource ? await loadSource() : undefined;
     </table>
   </section>
 
-  <section aria-labelledby="interactive">
+  <section aria-labelledby="interactive" data-pagefind-ignore>
     <h2 id="interactive">Interactive</h2>
     {
       sourceText === undefined ? (
@@ -146,7 +146,7 @@ const sourceText = loadSource ? await loadSource() : undefined;
     </ul>
   </section>
 
-  <footer class="muted">
+  <footer class="muted" data-pagefind-ignore>
     <ul class="inline-list" style="--separator: '·'">
       <li><a href={`${repoUrl}/tree/main/${folder}`}>Edit on GitHub</a></li>
       <li>Last reviewed <time datetime={reviewed}>{reviewed}</time></li>

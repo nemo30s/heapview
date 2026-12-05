@@ -90,13 +90,13 @@ const keys: Record<string, PlayerAction> = {
   n: { type: "interesting" },
 };
 
-// Keys work anywhere on the page except where they already mean something: in form fields,
-// and Space on a focused button, which presses it.
+// Keys work anywhere on the page except where they already mean something: in form fields, in an
+// open dialog such as search, and Space on a focused button, which presses it.
 function onkeydown(e: KeyboardEvent) {
   const action = keys[e.key];
   const target = e.target instanceof HTMLElement ? e.target : undefined;
   if (action === undefined || e.altKey || e.ctrlKey || e.metaKey || e.defaultPrevented) return;
-  if (target?.closest("input, select, textarea, [contenteditable='true']")) return;
+  if (target?.closest("input, select, textarea, [contenteditable='true'], dialog[open]")) return;
   if (e.key === " " && target?.closest("button, summary, a")) return;
   e.preventDefault();
   act(action);
