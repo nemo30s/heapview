@@ -1,6 +1,6 @@
 <script lang="ts">
 import type { CostTable as Cost, Counter } from "@heapview/content/types";
-import type { Scene } from "@heapview/render";
+import { camera, type Scene, sceneBounds } from "@heapview/render";
 import type { TraceEvent } from "@heapview/trace";
 import { untrack } from "svelte";
 import { formatData } from "../../lib/heapview";
@@ -68,6 +68,16 @@ let player: PlayerState = $state(
 const captions = $derived([startCaption, ...events.map((_, i) => caption(events, i))]);
 const event = $derived(player.step > 0 ? events[player.step - 1] : undefined);
 const line = $derived(event?.file === source.file ? event.line : undefined);
+// The camera moves only when an allocation appears or is freed (blueprint, rule 3).
+const shot = $derived(
+  cost === undefined
+    ? camera(
+        Array.from({ length: events.length + 1 }, (_, step) => sceneBounds(scene(step))),
+        [false, ...events.map((e) => e.kind === "alloc" || e.kind === "free")],
+      )
+    : undefined,
+);
+const view = $derived(shot?.views[player.step]);
 
 function act(action: PlayerAction) {
   const before = player.step;
@@ -108,7 +118,11 @@ function onkeydown(e: KeyboardEvent) {
 <div class="player">
   <div class="visual">
     {#if cost === undefined}
-      <Figure scene={scene(player.step)} title={sceneTitle} />
+      <Figure
+        scene={scene(player.step)}
+        title={sceneTitle}
+        camera={shot === undefined || view === undefined ? undefined : { frame: shot.frame, view }}
+      />
     {:else}
       <CostTable table={cost(player.step)} title={sceneTitle} />
     {/if}

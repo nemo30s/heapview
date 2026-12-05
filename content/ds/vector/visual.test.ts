@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
-import { sceneBounds } from "@heapview/render";
-import type { Trace } from "@heapview/trace";
+import { camera, sceneBounds } from "@heapview/render";
+import type { Trace, TraceEvent } from "@heapview/trace";
 import { validate } from "@heapview/trace/validate";
 import { describe, expect, it } from "vitest";
 import { caption, conceptScene, memoryScene, replay, sizes, visual } from "./visual";
@@ -11,6 +11,7 @@ const trace: unknown = JSON.parse(
 );
 if (!validate(trace)) throw new Error("basic.json does not match trace.schema.json");
 const { events } = trace as Trace;
+const changesMemory = (e: TraceEvent) => e.kind === "alloc" || e.kind === "free";
 
 describe("vector replay", () => {
   it("reads the model's sizes from the trace", () => {
@@ -133,13 +134,19 @@ describe("vector scenes", () => {
     expect(start.nodes?.[0]?.role).toBe("active");
   });
 
-  it("keeps the same frame at every step, so nothing seems to move when a block is freed", () => {
-    for (const scene of [conceptScene, memoryScene]) {
-      const frames = new Set(
-        events.map((_, i) => JSON.stringify(sceneBounds(scene(events, i + 1)))),
-      );
-      expect(frames.size).toBe(1);
-    }
+  it("zooms out when the new block appears and back in when the old one is freed", () => {
+    const bounds = Array.from({ length: events.length + 1 }, (_, step) =>
+      sceneBounds(conceptScene(events, step)),
+    );
+    const { views } = camera(bounds, [false, ...events.map(changesMemory)]);
+    const width = (step: number) => views[step]?.width ?? Number.NaN;
+    // The second allocation is the first reallocation; the free after it drops the old block.
+    const allocs = events.flatMap((e, i) => (e.kind === "alloc" ? [i + 1] : []));
+    const grow = allocs[1] ?? 0;
+    const shrink = events.findIndex((e, i) => e.kind === "free" && i >= grow) + 1;
+    expect(width(grow)).toBeGreaterThan(width(grow - 1));
+    expect(width(shrink)).toBeLessThan(width(shrink - 1));
+    for (let step = grow + 1; step < shrink; step += 1) expect(width(step)).toBe(width(grow));
   });
 
   it("draws step 0 in both views without failing", () => {

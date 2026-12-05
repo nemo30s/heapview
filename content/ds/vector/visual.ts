@@ -149,7 +149,10 @@ function rows(state: VectorState, last: TraceEvent | undefined, slots: Slots) {
   });
 }
 
-/** Room for both slots at the run's largest capacity, so the picture never changes size. */
+/**
+ * Room for both slots at the run's largest capacity. The heap frame keeps it, so it never
+ * changes size.
+ */
 function extent(events: readonly TraceEvent[], slots: Slots): Rect {
   const capacity = Math.max(
     0,
@@ -196,7 +199,6 @@ export function conceptScene(events: readonly TraceEvent[], step: number): Scene
             ),
           ),
     rows: placed.map((p) => p.row),
-    extent: extent(events, slots),
   };
 }
 

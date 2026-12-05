@@ -5,6 +5,8 @@ export interface PointerLayout {
   readonly key: string;
   readonly role: Role;
   readonly from: Point;
+  /** The shape the pointer points at, so the arrow can follow it when it moves. */
+  readonly target: Rect;
   /** The tip, in the middle of the target's edge that faces `from`; the line ends here. */
   readonly to: Point;
   /**
@@ -77,6 +79,7 @@ export function pointer(
     key,
     role,
     from,
+    target,
     to,
     ...(bend === undefined ? {} : { bend }),
     head: [

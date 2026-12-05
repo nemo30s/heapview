@@ -232,6 +232,10 @@ describe("region", () => {
 });
 
 describe("sceneBounds", () => {
+  it("covers only the origin when nothing is drawn", () => {
+    expect(sceneBounds({})).toEqual({ x: 0, y: 0, width: 0, height: 0 });
+  });
+
   it("covers shapes and the labels around them", () => {
     const row = cellRow([{ key: "a", value: "1" }]);
     const [cell] = row.cells;
@@ -242,11 +246,6 @@ describe("sceneBounds", () => {
     expect(box.x).toBeLessThan(0);
     expect(box.y).toBe(labelBox(caret.label).y);
     expect(box.y + box.height).toBe(row.bounds.height);
-  });
-
-  it("keeps the extent even where nothing is drawn", () => {
-    const extent = { x: -10, y: 0, width: 500, height: 300 };
-    expect(sceneBounds({ rows: [cellRow([{ key: "a" }])], extent })).toEqual(extent);
   });
 
   it("leaves room for a node's printed shadow", () => {
