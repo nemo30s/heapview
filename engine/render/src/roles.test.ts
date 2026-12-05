@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { palette, roleCss, roles, type Swatch } from "./roles";
+import { palette, roleCss, roles, type Swatch, shadowCss } from "./roles";
 
 // WCAG 2.2 relative luminance and contrast ratio: https://www.w3.org/TR/WCAG22/#dfn-relative-luminance
 function luminance(hex: string): number {
@@ -43,5 +43,12 @@ describe("palette", () => {
       text: "light-dark(#213a7d, #c5d2fa)",
       strokeWidth: 2,
     });
+  });
+
+  it("tints a shadow with its role's outline, and leaves a neutral one plain", () => {
+    expect(shadowCss("changed")).toBe(
+      "light-dark(color-mix(in srgb, #d2582a 40%, transparent), color-mix(in srgb, #f08a55 40%, transparent))",
+    );
+    expect(shadowCss("neutral")).toBe("light-dark(#cfc4ae, #423a2f)");
   });
 });

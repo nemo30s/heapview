@@ -3,7 +3,7 @@ import { carets } from "./caret";
 import { cellRow } from "./cell-row";
 import { edgePoint, inset, metrics, textWidth, union, viewBox } from "./geometry";
 import { node, nullLabel } from "./node";
-import { pointer } from "./pointer";
+import { pointer, pointerPath } from "./pointer";
 import { region } from "./region";
 import { labelBox, sceneBounds } from "./scene";
 
@@ -137,16 +137,48 @@ describe("node", () => {
 });
 
 describe("pointer", () => {
-  it("ends with its tip on the target's edge", () => {
+  it("runs straight to the middle of the facing edge when the ends line up", () => {
     const p = pointer("p", { x: 0, y: 110 }, square, "active");
-    expect(p.head[0]).toEqual({ x: 100, y: 110 });
-    expect(p.to).toEqual({ x: 100 - metrics.arrowLength, y: 110 });
-    expect(p.head[1]).toEqual({ x: p.to.x, y: 110 + metrics.arrowHalfWidth });
+    expect(p.to).toEqual({ x: 100, y: 110 });
+    expect(p.bend).toBeUndefined();
+    expect(pointerPath(p)).toBe("M0 110L100 110");
     expect(p.role).toBe("active");
   });
 
-  it("rejects a pointer that starts inside its target", () => {
+  it("draws an open head whose wings trail behind the tip", () => {
+    const [left, tip, right] = pointer("p", { x: 0, y: 110 }, square).head;
+    expect(tip).toEqual({ x: 100, y: 110 });
+    expect(left).toEqual({ x: 100 - metrics.arrowLength, y: 110 + metrics.arrowHalfWidth });
+    expect(right).toEqual({ x: 100 - metrics.arrowLength, y: 110 - metrics.arrowHalfWidth });
+  });
+
+  it("bends into an S, square to both ends, when they do not line up", () => {
+    const p = pointer("p", { x: 20, y: 0 }, square);
+    // The straight line would cross the top edge, so the arrow arrives from above at its middle.
+    expect(p.to).toEqual({ x: 120, y: 100 });
+    expect(p.bend).toEqual([
+      { x: 20, y: 50 },
+      { x: 120, y: 50 },
+    ]);
+    expect(pointerPath(p)).toBe("M20 0C20 50 120 50 120 100");
+    const [left, , right] = p.head;
+    expect(left.y).toBe(100 - metrics.arrowLength);
+    expect(right.y).toBe(left.y);
+    expect(left.x + right.x).toBe(2 * 120);
+  });
+
+  it("bends sideways when it arrives at a side edge", () => {
+    const p = pointer("p", { x: 0, y: 90 }, square);
+    expect(p.to).toEqual({ x: 100, y: 110 });
+    expect(p.bend).toEqual([
+      { x: 50, y: 90 },
+      { x: 50, y: 110 },
+    ]);
+  });
+
+  it("rejects a pointer that starts inside or right at its target", () => {
     expect(() => pointer("p", { x: 120, y: 110 }, square)).toThrow(RangeError);
+    expect(() => pointer("p", { x: 96, y: 110 }, square)).toThrow(RangeError);
   });
 });
 
@@ -215,6 +247,20 @@ describe("sceneBounds", () => {
   it("keeps the extent even where nothing is drawn", () => {
     const extent = { x: -10, y: 0, width: 500, height: 300 };
     expect(sceneBounds({ rows: [cellRow([{ key: "a" }])], extent })).toEqual(extent);
+  });
+
+  it("leaves room for a node's printed shadow", () => {
+    const n = node("n", [{ name: "", value: "7" }]);
+    const box = sceneBounds({ nodes: [n] });
+    expect(box.width).toBe(n.rect.width + metrics.shadowOffset);
+    expect(box.height).toBe(n.rect.height + metrics.shadowOffset);
+  });
+
+  it("covers margin notes, sized as the display face", () => {
+    const note = { text: "5 buckets", at: { x: 0, y: 0 }, anchor: "start", size: "note" } as const;
+    const box = sceneBounds({ notes: [note] });
+    expect(box.width).toBe(textWidth("5 buckets", "note"));
+    expect(box.height).toBe(metrics.noteFontSize);
   });
 
   it("measures labels from their anchor", () => {

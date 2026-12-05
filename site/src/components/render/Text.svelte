@@ -1,5 +1,5 @@
 <script lang="ts">
-import { ink, type Label, metrics, type Point } from "@heapview/render";
+import { fontSize, ink, type Label, type Point } from "@heapview/render";
 
 interface Props {
   label: Label;
@@ -16,8 +16,17 @@ let { label, origin = { x: 0, y: 0 }, fill = ink.muted }: Props = $props();
   y={label.at.y - origin.y}
   text-anchor={label.anchor}
   dominant-baseline="central"
-  font-size={label.size === "value" ? metrics.fontSize : metrics.smallFontSize}
+  font-size={fontSize(label.size)}
+  class:note={label.size === "note"}
   style:fill
 >
   {label.text}
 </text>
+
+<style>
+  /* Margin notes speak in the display face, like a note pencilled beside a printed figure. */
+  .note {
+    font-family: var(--font-display, serif);
+    font-style: italic;
+  }
+</style>

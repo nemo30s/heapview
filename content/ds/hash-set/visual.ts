@@ -400,7 +400,13 @@ export function conceptScene(events: readonly TraceEvent[], step: number): Scene
     rows,
     nodes,
     pointers,
-    extent: { x: 0, y: 0, width: widest + 24 + room.widest, height: 2 * slotHeight - chainGap },
+    // Nodes cast a printed shadow past their boxes, so the room includes it.
+    extent: {
+      x: 0,
+      y: 0,
+      width: widest + 24 + room.widest + metrics.shadowOffset,
+      height: 2 * slotHeight - chainGap + metrics.shadowOffset,
+    },
   };
 }
 
@@ -561,7 +567,12 @@ export function memoryScene(events: readonly TraceEvent[], step: number): Scene 
     rows,
     nodes: [header, ...nodes],
     pointers,
-    extent: { x: 0, y: 0, width: heapX + heapWidth, height: heapRoom.y + heapRoom.height },
+    extent: {
+      x: 0,
+      y: 0,
+      width: heapX + heapWidth + metrics.shadowOffset,
+      height: heapRoom.y + heapRoom.height + metrics.shadowOffset,
+    },
   };
 }
 
