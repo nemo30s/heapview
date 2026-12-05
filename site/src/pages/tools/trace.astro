@@ -1,4 +1,5 @@
 ---
+import source from "../../../../engine/wasm/examples/linear_search.cpp?raw";
 import TraceExplorer from "../../components/TraceExplorer.svelte";
 import Base from "../../layouts/Base.astro";
 import { assetPath, repoUrl, withBase } from "../../lib/links";
@@ -20,9 +21,15 @@ const example = `${repoUrl}/blob/main/engine/wasm/examples/linear_search.cpp`;
   <h1>Trace explorer</h1>
   <p>
     Runs <a href={example}><code>linear_search.cpp</code></a>, compiled to WebAssembly, on your
-    input, in your browser. Each row is one event the C++ recorded, with the line that emitted it.
-    The trace is checked against <code>trace.schema.json</code> before it is shown.
+    input, in your browser. Each step is one event the C++ recorded, and the code highlights the
+    line that emitted it. The trace is checked against <code>trace.schema.json</code> before it is
+    shown, and the URL keeps the input and the step, so a reload or a shared link opens the same
+    step.
   </p>
-  <TraceExplorer client:load moduleUrl={assetPath(base, "wasm/heapview.mjs")} repoUrl={repoUrl} />
+  <TraceExplorer
+    client:load
+    moduleUrl={assetPath(base, "wasm/heapview.mjs")}
+    source={{ file: "engine/wasm/examples/linear_search.cpp", text: source }}
+  />
   <noscript><p>The trace explorer runs WebAssembly, which needs JavaScript.</p></noscript>
 </Base>

@@ -38,12 +38,12 @@ Trace snapshots in `*/tests/snapshots/` are written by the C++ tests and validat
 `trace.schema.json` by the TypeScript tests. After an intended change to emitted events, rerun the
 tests with `HV_UPDATE_SNAPSHOTS=1` and explain the snapshot diff in the pull request.
 
-### Screenshot tests
+### Browser and screenshot tests
 
-`pnpm test` runs the unit tests. The screenshot tests draw each scene of the visual vocabulary page
-(`/tools/primitives/`) in Chromium, in both themes, and compare it with the baselines in
-`__screenshots__/`. Fonts and rendering differ between systems, so the baselines are made in the
-Playwright image CI uses. With Docker running:
+`pnpm test` runs the unit tests in Node. The browser tests run in Chromium: they drive the player
+from the keyboard, and draw each scene of the visual vocabulary page (`/tools/primitives/`) in both
+themes to compare with the baselines in `__screenshots__/`. Fonts and rendering differ between
+systems, so they run in the Playwright image CI uses. With Docker running:
 
 ```sh
 tools/screenshots.sh            # compare against the baselines
