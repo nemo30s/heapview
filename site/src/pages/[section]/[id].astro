@@ -1,0 +1,131 @@
+---
+import { render } from "astro:content";
+import Base from "../../layouts/Base.astro";
+import { categoryOf } from "../../lib/categories";
+import { type LoadedTopic, loadTopics } from "../../lib/content";
+import { repoUrl, withBase } from "../../lib/links";
+import { assertProseSections } from "../../lib/sections";
+
+export async function getStaticPaths() {
+  return (await loadTopics()).map((topic) => ({
+    params: { section: categoryOf(topic.entry.data.category).path, id: topic.entry.data.id },
+    props: topic,
+  }));
+}
+
+type Props = LoadedTopic;
+
+const { entry, prose } = Astro.props;
+const topic = entry.data;
+const category = categoryOf(topic.category);
+const { Content, headings } = await render(prose);
+assertProseSections(prose.id, headings);
+
+const base = import.meta.env.BASE_URL;
+const folder = `content/${entry.id}`;
+const reviewed = topic.reviewed.toISOString().slice(0, 10);
+const yesNo = (value: boolean) => (value ? "yes" : "no");
+---
+
+<Base title={`${topic.title} · Heapview`} description={topic.summary}>
+  <nav aria-label="Breadcrumbs">
+    <ol class="inline-list">
+      <li><a href={withBase(base, "")}>Home</a></li>
+      <li><a href={withBase(base, category.path)}>{category.title}</a></li>
+      <li aria-current="page">{topic.title}</li>
+    </ol>
+  </nav>
+
+  <header>
+    <h1>{topic.title}</h1>
+    <p><code>{topic.cpp.type}</code> in <code>{topic.cpp.header}</code></p>
+    <p>{topic.summary}</p>
+  </header>
+
+  <section aria-labelledby="at-a-glance">
+    <h2 id="at-a-glance">At a glance</h2>
+    <table>
+      <thead>
+        <tr><th scope="col">Operation</th><th scope="col">Average</th><th scope="col">Worst</th></tr>
+      </thead>
+      <tbody>
+        {
+          Object.entries(topic.complexity).map(([operation, cost]) => (
+            <tr>
+              <td class="mono">{operation}</td>
+              <td class="mono">{cost.avg}</td>
+              <td class="mono">{cost.worst}</td>
+            </tr>
+          ))
+        }
+      </tbody>
+    </table>
+    <table>
+      <tbody>
+        <tr>
+          <th scope="row">Memory per element</th>
+          <td>
+            {
+              topic.memory === undefined ? (
+                <span class="muted">Not measured yet</span>
+              ) : (
+                <>
+                  {topic.memory.per_element} <span class="muted">({topic.memory.measured_on})</span>
+                </>
+              )
+            }
+          </td>
+        </tr>
+        <tr><th scope="row">Sorted iteration</th><td>{yesNo(topic.properties.ordered)}</td></tr>
+        <tr><th scope="row">Pointer stable</th><td>{yesNo(topic.properties.pointer_stable)}</td></tr>
+        <tr><th scope="row">Contiguous</th><td>{yesNo(topic.properties.contiguous)}</td></tr>
+      </tbody>
+    </table>
+  </section>
+
+  <section aria-labelledby="interactive">
+    <h2 id="interactive">Interactive</h2>
+    <p class="placeholder muted">
+      The visual, the C++ that drives it and the Concept, Memory and Cost views arrive with the
+      player (<a href={`${repoUrl}/issues/6`}>#6</a>).
+    </p>
+  </section>
+
+  <Content />
+
+  <section aria-labelledby="practice">
+    <h2 id="practice">Practice</h2>
+    {
+      topic.problems.length === 0 ? (
+        <p class="muted">No practice problems yet.</p>
+      ) : (
+        <ul>
+          {topic.problems.map((problem) => (
+            <li class="mono">{problem}</li>
+          ))}
+        </ul>
+      )
+    }
+  </section>
+
+  <section aria-labelledby="sources">
+    <h2 id="sources">Sources</h2>
+    <ul>
+      {
+        topic.sources.map((source) => (
+          <li>
+            <a href={source.url}>{source.title}</a>
+          </li>
+        ))
+      }
+    </ul>
+  </section>
+
+  <footer class="muted">
+    <ul class="inline-list" style="--separator: '·'">
+      <li><a href={`${repoUrl}/tree/main/${folder}`}>Edit on GitHub</a></li>
+      <li>Last reviewed <time datetime={reviewed}>{reviewed}</time></li>
+      <li><a href={`${repoUrl}/commits/main/${folder}`}>Contributors</a></li>
+    </ul>
+  </footer>
+</Base>

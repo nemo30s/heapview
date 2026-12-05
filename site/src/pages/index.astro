@@ -1,0 +1,43 @@
+---
+import Base from "../layouts/Base.astro";
+import { topicPath } from "../lib/categories";
+import { groupByCategory, loadTopics } from "../lib/content";
+import { withBase } from "../lib/links";
+
+const groups = groupByCategory(await loadTopics());
+const base = import.meta.env.BASE_URL;
+---
+
+<Base
+  title="Heapview"
+  description="Data structures, algorithms and their cost in time and bytes, visualized from real C++."
+>
+  <h1>Heapview</h1>
+  <p class="muted">
+    Data structures, algorithms and their cost in time and bytes, visualized from real C++.
+  </p>
+  {
+    groups.map(({ category, topics }) => (
+      <section>
+        <h2>
+          <a href={withBase(base, category.path)}>{category.title}</a>
+        </h2>
+        <table>
+          <tbody>
+            {topics.map(({ entry }) => (
+              <tr>
+                <td>
+                  <a href={withBase(base, topicPath(category.id, entry.data.id))}>
+                    {entry.data.title}
+                  </a>
+                </td>
+                <td class="mono">{entry.data.cpp.type}</td>
+                <td>{entry.data.summary}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </section>
+    ))
+  }
+</Base>
