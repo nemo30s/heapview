@@ -6,7 +6,6 @@ describe("topic frames", () => {
     const { scene, title } = topicFrame(folder);
     expect(title).not.toBe("");
     expect((scene.rows ?? []).length + (scene.nodes ?? []).length).toBeGreaterThan(0);
-    expect(scene.extent).toBeUndefined();
   });
 
   it("names what a topic is missing", () => {

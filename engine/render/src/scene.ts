@@ -14,11 +14,6 @@ export interface Scene {
   readonly carets?: readonly CaretLayout[];
   /** Italic margin notes in open space, such as "5 buckets" beside a table; drawn last. */
   readonly notes?: readonly Label[];
-  /**
-   * Area the picture keeps even when nothing is drawn there, such as room for a block that
-   * appears later, so the frame does not resize and shapes do not seem to move between steps.
-   */
-  readonly extent?: Rect;
 }
 
 /** The box a label occupies, from the same character-width estimate the layouts use. */
@@ -29,11 +24,13 @@ export function labelBox(label: Label): Rect {
   return { x: label.at.x - offset, y: label.at.y - height / 2, width, height };
 }
 
-/** The area a scene covers, labels included, for its SVG `viewBox`. */
+/**
+ * The area a scene covers, labels included, for its SVG `viewBox`. An empty scene, such as a
+ * container before its first allocation, covers only the origin.
+ */
 export function sceneBounds(scene: Scene): Rect {
   const point = (p: { x: number; y: number }): Rect => ({ x: p.x, y: p.y, width: 0, height: 0 });
-  return union([
-    ...(scene.extent === undefined ? [] : [scene.extent]),
+  const rects = [
     ...(scene.regions ?? []).flatMap((r) => [r.rect, labelBox(r.label)]),
     ...(scene.rows ?? []).flatMap((r) => [r.bounds]),
     // A node's printed shadow sits down and to the right of its box.
@@ -45,5 +42,6 @@ export function sceneBounds(scene: Scene): Rect {
     ...(scene.pointers ?? []).flatMap((p) => [point(p.from), ...p.head.map(point)]),
     ...(scene.carets ?? []).flatMap((c) => [labelBox(c.label), ...c.head.map(point)]),
     ...(scene.notes ?? []).map(labelBox),
-  ]);
+  ];
+  return rects.length === 0 ? point({ x: 0, y: 0 }) : union(rects);
 }

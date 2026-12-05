@@ -79,10 +79,28 @@ Red appears only in `error`. The interface around the visuals stays grey (bluepr
 - Layout cannot measure text, so it assumes a monospace font that advances 0.6 em per character,
   close enough for the 6 px padding inside cells and slots to absorb, and 0.45 em for notes.
 
-## Motion
+## Motion and camera
 
-Nothing moves unless the data moved. When a shape keeps its key and changes position, it moves in
-150 to 250 ms; with `prefers-reduced-motion: reduce` it jumps. Colour changes are never animated.
+Nothing moves unless the data moved (blueprint, rule 3). `tween` in `engine/render/src/motion.ts`
+computes the picture part of the way between two steps, and `Figure` draws it on every animation
+frame:
+
+- A node, cell or caret whose key is in both steps travels between its two places in 500 ms. It
+  eases out, passes its new place by about 2 % and settles back.
+- Nodes and cells travel on a slight arc, a fifth of the distance high and at most 32 px. The arc
+  bows to the left of the direction of travel, so two shapes that swap pass on opposite sides.
+  Carets slide level.
+- Pointers stay attached to the shapes they join and are left out while their ends overlap.
+- Shapes that appear or disappear do so at once; colour changes are never animated.
+
+The camera (`camera` in `engine/render/src/camera.ts`) moves only when an allocation appears or is
+freed. The steps between two `alloc` or `free` events form an epoch, and the view fits every step
+of the epoch, so nothing shifts while the data in it changes. The picture keeps one size for the
+whole run, the largest epoch at its set size; a smaller epoch is magnified to fill it, up to 1.5×,
+centred across and held at the top. A change of epoch glides the view over the same 500 ms, easing
+out without overshoot.
+
+With `prefers-reduced-motion: reduce`, shapes and the camera jump straight to the new step.
 
 ## Adding a primitive
 

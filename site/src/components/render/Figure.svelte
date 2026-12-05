@@ -1,39 +1,75 @@
 <script lang="ts">
 import {
   center,
+  glide,
   ink,
   metrics,
+  motion,
   pointerPath,
+  type Rect,
   roleCss,
   type Scene,
   sceneBounds,
   shadowCss,
+  tween,
   viewBox,
 } from "@heapview/render";
+import { untrack } from "svelte";
 import Text from "./Text.svelte";
 
 interface Props {
   scene: Scene;
   /** What the picture shows, read by screen readers. */
   title: string;
+  /**
+   * The player's camera at this step: the size the picture keeps and the part of it in view.
+   * Without one the picture fits this scene.
+   */
+  camera?: { frame: { width: number; height: number }; view: Rect } | undefined;
 }
 
-let { scene, title }: Props = $props();
+let { scene, title, camera }: Props = $props();
 const id = $props.id();
-const bounds = $derived(sceneBounds(scene));
 const margin = 4;
+const goal = $derived(camera?.view ?? sceneBounds(scene));
+const size = $derived(camera?.frame ?? goal);
+
+// What is on screen: the scene and view, or a point on the way to them while shapes travel.
+let shown = $state.raw(untrack(() => scene));
+let view = $state.raw(untrack(() => goal));
+
+$effect(() => {
+  const [toScene, toView] = [scene, goal];
+  const [fromScene, fromView] = untrack(() => [shown, view] as const);
+  if (fromScene === toScene) return;
+  if (matchMedia("(prefers-reduced-motion: reduce)").matches) {
+    [shown, view] = [toScene, toView];
+    return;
+  }
+  // Time runs from the first frame's own timestamp, which can be earlier than the time now.
+  let start: number | undefined;
+  let frame = requestAnimationFrame(function step(now) {
+    start ??= now;
+    const t = Math.min(1, (now - start) / motion.duration);
+    shown = tween(fromScene, toScene, t);
+    view = glide(fromView, toView, t);
+    if (t < 1) frame = requestAnimationFrame(step);
+  });
+  // A new step mid-flight starts from wherever the shapes are now.
+  return () => cancelAnimationFrame(frame);
+});
 </script>
 
 <!--
   Draws a scene the layout functions in @heapview/render already placed; nothing is positioned
-  here. Shapes are keyed, so an element that moves between steps keeps its box and slides.
+  here. Shapes are keyed, so an element that moves between steps keeps its box and travels.
 -->
 <svg
   role="img"
   aria-labelledby="{id}-title"
-  viewBox={viewBox([bounds], margin)}
-  width={bounds.width + 2 * margin}
-  height={bounds.height + 2 * margin}
+  viewBox={viewBox([view], margin)}
+  width={size.width + 2 * margin}
+  height={size.height + 2 * margin}
   style:background="radial-gradient(circle, {ink.grid} 1.1px, transparent 1.4px) 0 0 / 24px 24px"
 >
   <title id="{id}-title">{title}</title>
@@ -43,7 +79,7 @@ const margin = 4;
     </pattern>
   </defs>
 
-  {#each scene.regions ?? [] as r (r.key)}
+  {#each shown.regions ?? [] as r (r.key)}
     <rect
       x={r.rect.x}
       y={r.rect.y}
@@ -56,10 +92,10 @@ const margin = 4;
     <Text label={r.label} />
   {/each}
 
-  {#each scene.rows ?? [] as row, i (i)}
+  {#each shown.rows ?? [] as row, i (i)}
     {#each row.cells as cell (cell.key)}
       {@const css = roleCss(cell.role)}
-      <g class="moves" style:transform="translate({cell.rect.x}px, {cell.rect.y}px)">
+      <g transform="translate({cell.rect.x} {cell.rect.y})">
         <rect
           width={cell.rect.width}
           height={cell.rect.height}
@@ -74,9 +110,9 @@ const margin = 4;
     {/each}
   {/each}
 
-  {#each scene.nodes ?? [] as n (n.key)}
+  {#each shown.nodes ?? [] as n (n.key)}
     {@const css = roleCss(n.role)}
-    <g class="moves" style:transform="translate({n.rect.x}px, {n.rect.y}px)">
+    <g transform="translate({n.rect.x} {n.rect.y})">
       <rect
         x={metrics.shadowOffset}
         y={metrics.shadowOffset}
@@ -114,7 +150,7 @@ const margin = 4;
     </g>
   {/each}
 
-  {#each scene.pointers ?? [] as p (p.key)}
+  {#each shown.pointers ?? [] as p (p.key)}
     {@const css = roleCss(p.role)}
     {@const color = p.role === "neutral" ? ink.text : css.stroke}
     <g class="pen" style:stroke={color} stroke-width={css.strokeWidth + 0.5}>
@@ -123,13 +159,13 @@ const margin = 4;
     </g>
   {/each}
 
-  {#each scene.carets ?? [] as c (c.key)}
+  {#each shown.carets ?? [] as c (c.key)}
     {@const css = roleCss(c.role)}
     <polygon points={c.head.map((q) => `${q.x},${q.y}`).join(" ")} style:fill={c.role === "neutral" ? ink.text : css.stroke} />
     <Text label={c.label} fill={ink.text} />
   {/each}
 
-  {#each scene.notes ?? [] as note, i (i)}
+  {#each shown.notes ?? [] as note, i (i)}
     <Text label={note} />
   {/each}
 </svg>
@@ -142,19 +178,9 @@ const margin = 4;
     font-family: var(--font-mono, ui-monospace, monospace);
   }
 
-  .moves {
-    transition: transform 200ms ease-out;
-  }
-
   .pen {
     fill: none;
     stroke-linecap: round;
     stroke-linejoin: round;
-  }
-
-  @media (prefers-reduced-motion: reduce) {
-    .moves {
-      transition: none;
-    }
   }
 </style>

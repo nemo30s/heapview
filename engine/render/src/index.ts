@@ -2,6 +2,7 @@
  * The visual vocabulary as pure layout functions: data in, positions out. Svelte components
  * only draw these layouts, so every picture is decided here and tested without a DOM.
  */
+export { type Camera, camera, maxZoom } from "./camera";
 export { type CaretLayout, type CaretSpec, carets } from "./caret";
 export {
   type CellBox,
@@ -24,6 +25,7 @@ export {
   union,
   viewBox,
 } from "./geometry";
+export { ease, glide, motion, settle, tween } from "./motion";
 export {
   type FieldBox,
   type FieldSpec,

@@ -1,5 +1,5 @@
 import { readFileSync } from "node:fs";
-import { sceneBounds } from "@heapview/render";
+import { camera, sceneBounds } from "@heapview/render";
 import type { Trace, TraceEvent } from "@heapview/trace";
 import { validate } from "@heapview/trace/validate";
 import { describe, expect, it } from "vitest";
@@ -173,15 +173,29 @@ describe("hash set cost", () => {
 });
 
 describe("hash set views", () => {
-  it("keeps the same frame at every step, so nothing seems to move", () => {
+  it("draws every step, and the camera moves only when a bucket array appears or is freed", () => {
+    const cuts = [false, ...events.map((e) => e.kind === "alloc" || e.kind === "free")];
     for (const scene of [conceptScene, memoryScene]) {
-      const frames = new Set(
-        Array.from({ length: events.length + 1 }, (_, step) =>
-          JSON.stringify(sceneBounds(scene(events, step))),
-        ),
+      const bounds = Array.from({ length: events.length + 1 }, (_, step) =>
+        sceneBounds(scene(events, step)),
       );
-      expect(frames.size).toBe(1);
+      const { views } = camera(bounds, cuts);
+      const moves = views.flatMap((v, step) =>
+        step > 0 && JSON.stringify(v) !== JSON.stringify(views[step - 1]) ? [step] : [],
+      );
+      for (const step of moves) expect(cuts[step]).toBe(true);
     }
+  });
+
+  it("zooms out in the Concept view when the first key's node appears beside the buckets", () => {
+    const cuts = [false, ...events.map((e) => e.kind === "alloc" || e.kind === "free")];
+    const bounds = Array.from({ length: events.length + 1 }, (_, step) =>
+      sceneBounds(conceptScene(events, step)),
+    );
+    const { views } = camera(bounds, cuts);
+    const node = events.findIndex((e) => e.kind === "alloc" && e.data["buckets"] === undefined);
+    const width = (step: number) => views[step]?.width ?? Number.NaN;
+    expect(width(node + 1)).toBeGreaterThan(width(node));
   });
 
   it("moves a relinked key from its old bucket to its new one in the Concept view", () => {

@@ -20,9 +20,10 @@ export function lastFrame(visual: TopicVisual, trace: string): Frame {
   const { events } = parsed as Trace;
   const view = visual.views[0]?.id;
   if (view === undefined) throw new Error("The visual has no views");
-  // A still picture has no later steps to keep room for, so it drops the extent and fits its shapes.
-  const { extent: _, ...scene } = visual.scene(view, events, events.length);
-  return { scene, title: visual.title(view, visual.defaultInput) };
+  return {
+    scene: visual.scene(view, events, events.length),
+    title: visual.title(view, visual.defaultInput),
+  };
 }
 
 const visuals = import.meta.glob<TopicVisual>("../../../content/*/*/visual.ts", {
