@@ -1,4 +1,4 @@
-import { inset, type Label, metrics, type Rect, union } from "./geometry";
+import { inset, type Label, metrics, type Rect, textWidth, union } from "./geometry";
 
 /**
  * `frame` outlines an area such as the stack or the heap, its label inside the top-left corner, or
@@ -15,7 +15,10 @@ export interface RegionLayout {
   readonly label: Label;
 }
 
-/** A labelled area around `around`, drawn behind the shapes it contains. */
+/**
+ * A labelled area around `around`, drawn behind the shapes it contains. A frame is at least as
+ * wide as its label, so the label never crosses its border; it grows to the right.
+ */
 export function region(
   key: string,
   label: string,
@@ -35,6 +38,7 @@ export function region(
   if (variant === "frame") {
     const rect = {
       ...box,
+      width: Math.max(box.width, textWidth(label, "small") + 2 * metrics.textPadding),
       y: labelAt === "top" ? box.y - metrics.regionLabelHeight : box.y,
       height: box.height + metrics.regionLabelHeight,
     };

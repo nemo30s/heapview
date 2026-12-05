@@ -224,6 +224,16 @@ describe("region", () => {
     expect(r.label.at.y).toBeLessThan(r.rect.y + r.rect.height);
   });
 
+  it("grows a frame to the right to fit a label longer than its contents", () => {
+    const cell = { x: 10, y: 20, width: metrics.cell, height: metrics.cell };
+    const r = region("v", "v: size 2, capacity 2", [cell]);
+    const label = labelBox(r.label);
+    expect(r.rect.x).toBe(cell.x - metrics.regionPadding);
+    expect(label.x).toBeGreaterThan(r.rect.x);
+    expect(label.x + label.width).toBeLessThan(r.rect.x + r.rect.width);
+    expect(region("v", "v", [cell]).rect.width).toBe(cell.width + 2 * metrics.regionPadding);
+  });
+
   it("shades an invariant with the label underneath", () => {
     const r = region("sorted", "sorted", [square], { variant: "shade" });
     expect(r.rect).toEqual(inset(square, -metrics.shadePadding));
