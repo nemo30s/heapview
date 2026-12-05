@@ -213,7 +213,7 @@ The site looks like a beautifully printed textbook that moves: warm, calm and ma
 | Interface and prose                     | [Schibsted Grotesk](https://github.com/schibsted/schibsted-grotesk) | Body text at 17 px with a 1.65 line height, captions, controls                                     |
 | Code and every value, index and address | [IBM Plex Mono](https://github.com/IBM/plex)                        | The program, keys, bucket indices, byte counts                                                     |
 
-**Colour.** Ink on paper for the interface; colour inside the picture still means state only (rule 1). The logo borrows the _changed_ colour.
+**Colour.** Ink on paper for the interface; colour inside the picture still means state only (rule 1). State fills with the same outline width differ in lightness by at least 1.5:1, so the picture reads in greyscale; `engine/render/src/roles.test.ts` checks both this and text contrast. The logo borrows the _changed_ colour.
 
 | Token                     | Light                         | Dark                          |
 | ------------------------- | ----------------------------- | ----------------------------- |
@@ -222,8 +222,8 @@ The site looks like a beautifully printed textbook that moves: warm, calm and ma
 | Ink, ink 2, ink 3 (text)  | `#1E1B16` `#5A5347` `#6B6459` | `#EFE8DA` `#B4AA98` `#918776` |
 | Lines                     | `#E2D9C8` `#CFC4AE`           | `#2E2820` `#423A2F`           |
 | Active: fountain-pen blue | `#2E4C9E` on `#E3E9F7`        | `#7E9BEA` on `#1C2747`        |
-| Changed: pencil vermilion | `#D2582A` on `#FBE3D3`        | `#F08A55` on `#3A1F12`        |
-| Done: moss                | `#4D7B36` on `#E2EDD8`        | `#8DBF6E` on `#1D2C16`        |
+| Changed: pencil vermilion | `#D2582A` on `#F3AD7F`        | `#F08A55` on `#6A3921`        |
+| Done: moss                | `#4D7B36` on `#B6D29D`        | `#8DBF6E` on `#2B4221`        |
 
 **The picture's signature.** Every family draws with the same hand: ink outlines, a small printed shadow under each node tinted by its state, pen arrows with open heads that curve gently when their ends are not aligned, italic margin notes, and a faint dot grid behind it all. Keys travel on a slight arc (rule 3).
 
@@ -236,7 +236,7 @@ The site looks like a beautifully printed textbook that moves: warm, calm and ma
 - Light and dark themes follow the operating system, with a toggle.
 - No illustrations, emoji or marketing copy. The home page is search plus the topic index.
 - Motion only inside the picture, and only for real data changes.
-- Accessible: everything works from the keyboard, text meets [WCAG 2.2](https://www.w3.org/TR/WCAG22/) AA contrast (the three inks are at least 4.6:1 on paper and surface, and each state's text at least 6.4:1 on its fill; axe checks it in CI), the colour roles work for colour-blind readers, every animation has its written transcript, and reduced motion is respected.
+- Accessible: everything works from the keyboard, text meets [WCAG 2.2](https://www.w3.org/TR/WCAG22/) AA contrast (every text colour is at least 4.6:1 on its background; axe checks it in CI), the colour roles work for colour-blind readers, every animation has its written transcript, and reduced motion is respected.
 - Works from a 360 px wide phone up: on narrow screens the picture pins to the top while the story scrolls under it.
 
 Sites worth studying: Sam Rose's interactive essays (pacing for beginners), Bartosz Ciechanowski's explainers (diagram craft), Red Blob Games (pictures you play with), Python Tutor (memory pictures from real code), Compiler Explorer (code next to output), cppreference (reference layout).
