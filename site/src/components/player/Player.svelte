@@ -1,4 +1,5 @@
 <script lang="ts">
+import type { CostTable as Cost, Counter } from "@heapview/content/types";
 import type { Scene } from "@heapview/render";
 import type { TraceEvent } from "@heapview/trace";
 import { untrack } from "svelte";
@@ -13,6 +14,7 @@ import {
 } from "../../lib/player";
 import Figure from "../render/Figure.svelte";
 import CodeView from "./CodeView.svelte";
+import CostTable from "./CostTable.svelte";
 
 interface Props {
   events: readonly TraceEvent[];
@@ -26,6 +28,10 @@ interface Props {
   interesting: (event: TraceEvent) => boolean;
   /** The picture after `step` events. */
   scene: (step: number) => Scene;
+  /** The Cost view's table after `step` events; when given, it is shown instead of the picture. */
+  cost?: ((step: number) => Cost) | undefined;
+  /** Running counts after `step` events, shown under the caption. */
+  counters?: ((step: number) => readonly Counter[]) | undefined;
   /** What the picture shows, for screen readers. */
   sceneTitle: string;
   /** The source file the events point into. */
@@ -41,6 +47,8 @@ let {
   caption,
   interesting,
   scene,
+  cost,
+  counters,
   sceneTitle,
   source,
   onstep,
@@ -99,7 +107,11 @@ function onkeydown(e: KeyboardEvent) {
 
 <div class="player">
   <div class="visual">
-    <Figure scene={scene(player.step)} title={sceneTitle} />
+    {#if cost === undefined}
+      <Figure scene={scene(player.step)} title={sceneTitle} />
+    {:else}
+      <CostTable table={cost(player.step)} title={sceneTitle} />
+    {/if}
     <div class="bar" role="group" aria-label="Step controls">
       <button type="button" onclick={() => act({ type: "first" })} disabled={player.step === 0}>First</button>
       <button type="button" onclick={() => act({ type: "back" })} disabled={player.step === 0} aria-keyshortcuts="ArrowLeft">Back</button>
@@ -126,6 +138,14 @@ function onkeydown(e: KeyboardEvent) {
       <span class="mono muted">Step {player.step} of {player.count}.</span>
       {captions[player.step]}
     </p>
+    {#if counters !== undefined}
+      <!-- Cost shown where it happens (blueprint, rule 7). -->
+      <dl class="counters mono">
+        {#each counters(player.step) as c (c.name)}
+          <div><dt>{c.name}</dt><dd>{c.value}{c.unit === undefined ? "" : ` ${c.unit}`}</dd></div>
+        {/each}
+      </dl>
+    {/if}
   </div>
   <CodeView source={source.text} file={source.file} {line} />
 </div>
@@ -177,6 +197,27 @@ function onkeydown(e: KeyboardEvent) {
 
   .caption {
     min-height: 3em;
+  }
+
+  .counters {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.25rem 1rem;
+    margin: 0;
+    font-size: 0.8rem;
+  }
+
+  .counters div {
+    display: flex;
+    gap: 0.375rem;
+  }
+
+  .counters dt {
+    color: var(--fg-muted);
+  }
+
+  .counters dd {
+    margin: 0;
   }
 
   li[aria-current="step"] {

@@ -741,8 +741,12 @@ export const visual: TopicVisual = {
   interesting: (event) => event.kind === "compare" || event.kind === "rehash",
   scene: (view, events, step) =>
     view === "memory" ? memoryScene(events, step) : conceptScene(events, step),
-  title: (view, input) =>
-    `${view === "memory" ? "Memory view" : "Concept view"} of std::unordered_set<int> after inserting ${values(input).join(", ")}`,
+  title: (view, input) => {
+    const keys = values(input).join(", ");
+    if (view === "cost")
+      return `Cost of each operation on std::unordered_set<int> s(5) inserting ${keys}`;
+    return `${view === "memory" ? "Memory view" : "Concept view"} of std::unordered_set<int> after inserting ${keys}`;
+  },
   counters,
   cost,
 };

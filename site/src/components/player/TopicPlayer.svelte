@@ -103,6 +103,8 @@ onMount(async () => {
   {@const v = visual}
   {@const trace = run.result.trace}
   {@const ranOn = run.input}
+  {@const costOf = view === "cost" ? v.cost : undefined}
+  {@const countersOf = v.counters}
   {#key trace}
     <Player
       events={trace.events}
@@ -111,6 +113,8 @@ onMount(async () => {
       caption={v.caption}
       interesting={v.interesting}
       scene={(s) => v.scene(view, trace.events, s)}
+      cost={costOf === undefined ? undefined : (s) => costOf(trace.events, s)}
+      counters={countersOf === undefined ? undefined : (s) => countersOf(trace.events, s)}
       sceneTitle={v.title(view, ranOn)}
       source={{ file: v.source, text: sourceText }}
       onstep={(s) => {
