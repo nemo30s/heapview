@@ -40,8 +40,11 @@ must be written down once and checked on both sides.
   ±(2^53 − 1), the range JavaScript numbers hold exactly; wider values, such as 64-bit hashes, are
   written as decimal strings. Flat data keeps the writer small and every value directly printable in
   a caption.
-- **Which fields a kind carries** is added to the schema by the first topic that uses the kind, for
-  example `alloc` with the vector topic. Until then `data` is open.
+- **Which fields a kind carries** is added to the schema by the first topic that uses the kind. Until
+  then `data` is open. The vector topic added `alloc` and `free`: both carry `block` (an id within
+  the run, from 1) and `bytes` (on the reference platform, as the model computes it). These rules
+  constrain values, not the shape of an event, so the generated TypeScript types leave them out and
+  only the validator checks them.
 
 **Limit.** A session keeps at most 10,000 events (blueprint: traces stop at about 10,000) and then
 sets `truncated`, so the page can say the run was cut short and switch to aggregate views.
