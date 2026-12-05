@@ -40,6 +40,12 @@
           }
         }
       }
+    },
+    {
+      "includes": ["engine/trace/types/validate.js"],
+      "linter": {
+        "enabled": false
+      }
     }
   ]
 }
