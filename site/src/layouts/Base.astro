@@ -1,7 +1,8 @@
 ---
 import { Font } from "astro:assets";
 import "../styles/global.css";
-import { repoUrl, withBase } from "../lib/links";
+import { groupByCategory, loadTopics } from "../lib/content";
+import { assetPath, repoUrl, withBase } from "../lib/links";
 
 interface Props {
   title: string;
@@ -9,7 +10,19 @@ interface Props {
 }
 
 const { title, description } = Astro.props;
-const home = withBase(import.meta.env.BASE_URL, "");
+const base = import.meta.env.BASE_URL;
+const home = withBase(base, "");
+const path = Astro.url.pathname;
+const sections = groupByCategory(await loadTopics()).map(({ category }) => {
+  const href = withBase(base, category.path);
+  return {
+    href,
+    title: category.title,
+    // "location" marks the section of a topic page; "page" the section index itself.
+    current:
+      path === href ? ("page" as const) : path.startsWith(href) ? ("location" as const) : null,
+  };
+});
 ---
 
 <!doctype html>
@@ -18,23 +31,103 @@ const home = withBase(import.meta.env.BASE_URL, "");
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="description" content={description} />
-    <link rel="canonical" href={new URL(Astro.url.pathname, Astro.site)} />
+    <link rel="canonical" href={new URL(path, Astro.site)} />
+    <link rel="icon" href={assetPath(base, "favicon.svg")} type="image/svg+xml" />
     <title>{title}</title>
     <Font cssVariable="--font-display" preload={[{ style: "normal" }]} />
     <Font cssVariable="--font-sans" preload />
     <Font cssVariable="--font-mono" preload={[{ weight: 400 }]} />
+    <!-- Runs before the first paint so a saved theme never flashes the other one. Storage can throw when the reader blocks it. -->
+    <script is:inline>
+      try {
+        const saved = localStorage.getItem("heapview-theme");
+        if (saved === "light" || saved === "dark") document.documentElement.style.colorScheme = saved;
+      } catch {}
+    </script>
   </head>
   <body>
+    <a class="skip-link" href="#content">Skip to content</a>
     <header class="site-header">
-      <a class="home" href={home}>Heapview</a>
-      <a href={repoUrl}>GitHub</a>
+      <div class="wrap">
+        <a class="brand" href={home} aria-label="Heapview home">
+          <svg class="logo" width="30" height="30" viewBox="0 0 32 32" aria-hidden="true">
+            <path d="M16 8.5 9 19M16 8.5 23 19"></path>
+            <circle cx="16" cy="8" r="3.6"></circle>
+            <rect x="4.5" y="19" width="8" height="8"></rect>
+            <rect class="on" x="12.5" y="19" width="7" height="8"></rect>
+            <rect x="19.5" y="19" width="8" height="8"></rect>
+          </svg>
+          <span class="wordmark">heap<i>view</i></span>
+        </a>
+        <nav class="sections" aria-label="Sections">
+          <ul>
+            {
+              sections.map((s) => (
+                <li>
+                  <a href={s.href} aria-current={s.current}>
+                    {s.title}
+                  </a>
+                </li>
+              ))
+            }
+          </ul>
+        </nav>
+        <button class="icon-button theme-toggle" type="button" aria-label="Dark theme" aria-pressed="false">
+          <svg class="moon" width="17" height="17" viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M12 3a9 9 0 1 0 9 9 7 7 0 0 1-9-9z"></path>
+          </svg>
+          <svg class="sun" width="17" height="17" viewBox="0 0 24 24" aria-hidden="true">
+            <circle cx="12" cy="12" r="4"></circle>
+            <path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"></path>
+          </svg>
+        </button>
+      </div>
     </header>
-    <main>
+    <main id="content" class="wrap">
       <slot />
     </main>
-    <footer class="site-footer muted">
-      <span>Code MIT, content CC BY 4.0.</span>
-      <a href={`${repoUrl}/blob/main/docs/blueprint.md`}>How this site is built</a>
+    <footer class="site-footer">
+      <div class="wrap">
+        <span class="wordmark">heap<i>view</i></span>
+        <span>Code <a href={`${repoUrl}/blob/main/LICENSE`}>MIT</a>, text <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a></span>
+        <a href={repoUrl}>GitHub</a>
+        <a href={`${repoUrl}/blob/main/docs/blueprint.md`}>How this site is built</a>
+      </div>
     </footer>
+    <script>
+      import { currentTheme, savedTheme, type Theme, themeKey, toggled } from "../lib/theme";
+
+      const root = document.documentElement;
+      const toggle = document.querySelector<HTMLButtonElement>(".theme-toggle");
+      const system = matchMedia("(prefers-color-scheme: dark)");
+
+      // Storage can throw when the reader blocks it; the toggle still works for this page.
+      function read(): Theme | undefined {
+        try {
+          return savedTheme(localStorage.getItem(themeKey));
+        } catch {
+          return undefined;
+        }
+      }
+
+      let theme = currentTheme(read(), system.matches);
+      const show = () => toggle?.setAttribute("aria-pressed", String(theme === "dark"));
+      show();
+
+      toggle?.addEventListener("click", () => {
+        theme = toggled(theme);
+        root.style.colorScheme = theme;
+        try {
+          localStorage.setItem(themeKey, theme);
+        } catch {}
+        show();
+      });
+
+      system.addEventListener("change", () => {
+        if (read() !== undefined) return;
+        theme = currentTheme(undefined, system.matches);
+        show();
+      });
+    </script>
   </body>
 </html>
