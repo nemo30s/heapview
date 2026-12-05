@@ -4,6 +4,7 @@
 /// hv::vector models std::vector from libstdc++ 16 (bits/vector.tcc) and records what it does:
 /// every allocation, element write, relocation and free is one trace event, so one step.
 
+#include <hv/reference.hpp>
 #include <hv/trace.hpp>
 
 #include <algorithm>
@@ -16,14 +17,9 @@
 
 namespace hv {
 
-/// Bytes of one element on the reference platform, x86-64. A model never uses sizeof, which is
-/// different in WebAssembly; the differential test checks these against the real sizes.
-template <typename T> inline constexpr std::size_t reference_size = 0;
-template <> inline constexpr std::size_t reference_size<int> = 4;
-
 /// Bytes of a std::vector object on the reference platform: libstdc++ keeps three pointers,
-/// _M_start, _M_finish and _M_end_of_storage, of 8 bytes each.
-inline constexpr std::size_t vector_header_bytes = std::size_t{3} * 8;
+/// _M_start, _M_finish and _M_end_of_storage.
+inline constexpr std::size_t vector_header_bytes = 3 * pointer_bytes;
 
 /// A growable array in one contiguous heap block, growing the way libstdc++ 16 grows.
 template <typename T>

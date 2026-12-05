@@ -1,0 +1,14 @@
+{
+  "version": 1,
+  "events": [
+    {
+      "kind": "rehash",
+      "file": "a.hpp",
+      "line": 1,
+      "data": {
+        "buckets": 0,
+        "previous": 5
+      }
+    }
+  ]
+}

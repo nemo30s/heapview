@@ -5,19 +5,31 @@
       "kind": "hash",
       "file": "content/ds/hash-set/impl.hpp",
       "line": 41,
-      "data": { "key": 55, "hash": "55", "bucket": 3 }
+      "data": {
+        "key": 55,
+        "hash": "55",
+        "bucket": 3
+      }
     },
     {
       "kind": "compare",
       "file": "content/ds/hash-set/impl.hpp",
       "line": 48,
-      "data": { "lhs": 55, "rhs": 42, "equal": false }
+      "data": {
+        "lhs": 55,
+        "rhs": 42,
+        "equal": false
+      }
     },
     {
       "kind": "link",
       "file": "content/ds/hash-set/impl.hpp",
       "line": 57,
-      "data": { "node": 3, "bucket": 3 }
+      "data": {
+        "block": 3,
+        "bucket": 3,
+        "after": 0
+      }
     }
   ]
 }

@@ -1,0 +1,13 @@
+{
+  "version": 1,
+  "events": [
+    {
+      "kind": "link",
+      "file": "a.hpp",
+      "line": 1,
+      "data": {
+        "node": 3
+      }
+    }
+  ]
+}

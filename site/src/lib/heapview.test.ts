@@ -1,4 +1,4 @@
-import { existsSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { formatData, loadHeapview, parseTrace } from "./heapview";
 
@@ -73,4 +73,21 @@ describe("heapview.mjs", () => {
     expect(result.trace.events[0]?.file).toBe("content/ds/vector/impl.hpp");
     expect(heapview.run("hv_vector_push_back", ["3000000000"]).ok).toBe(false);
   });
+
+  // WebAssembly has 32-bit size_t; the model computes in 64 bits, so the trace must be the one the
+  // native tests snapshot on x86-64, byte counts and hashes included.
+  it.runIf(built)(
+    "runs the hash set example exactly as the native snapshot records it",
+    async () => {
+      const heapview = await loadHeapview(moduleUrl);
+      const snapshot = new URL(
+        "../../../content/ds/hash-set/tests/snapshots/basic.json",
+        import.meta.url,
+      );
+      const result = heapview.run("hv_hash_set_insert", ["42, 7, 19, 3, 12, 30"]);
+      if (!result.ok) throw new Error(result.error);
+      expect(result.trace).toEqual(JSON.parse(readFileSync(snapshot, "utf8")));
+      expect(heapview.run("hv_hash_set_insert", ["-1"]).ok).toBe(true);
+    },
+  );
 });

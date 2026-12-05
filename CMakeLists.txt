@@ -29,4 +29,5 @@ endif()
 
 add_subdirectory(engine/trace)
 add_subdirectory(content/ds/vector)
+add_subdirectory(content/ds/hash-set)
 add_subdirectory(engine/wasm)
