@@ -33,6 +33,9 @@ Concept, Memory and Cost views plus the editor's line highlight all read the sam
 
 ## Visual rules (break one = bug)
 
+Pages are beginner-first and use the Paper design (ADR 0003): the reference is
+`docs/design/prototype/hash-set.html`, the tokens and type are in the blueprint's "Look and feel".
+
 1. One shape per concept: touching cells = contiguous memory; separate rounded boxes = separate allocations;
    arrows = pointers; ⌀ = null; carets = variables; dashed cells = spare capacity; hatched = padding.
 2. Colour = state only: neutral, active (touched this step), changed (written this step), done. Red = error only.

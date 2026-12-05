@@ -2,11 +2,13 @@
 
 Dec 5, 2026 · @Ionut
 
-Heapview (working name) is a free, open-source site with one page per data structure, algorithm and concept. Each page has a visual you understand at a glance, real C++ that drives it, and the cost in time and bytes. This blueprint fixes the rules before any code is written. Every later decision about visuals, pages and contributions should be checkable against it.
+Heapview (working name) is a free, open-source site with one page per data structure, algorithm and concept. Each page has a visual you understand at a glance, real C++ that drives it, and the cost in time and bytes. It is written first for someone meeting the topic for the first time, with every detail an expert wants one click away. This blueprint fixes the rules. Every later decision about visuals, pages and contributions should be checkable against it; [ADR 0003](adr/0003-design-and-launch-scope.md) records why the audience, the design and the launch scope changed after the first two topics.
 
-## What programmers expect
+## What readers expect
 
-Programmers trust a tool that is fast, precise, honest about its simplifications, and stays out of the way. Concretely:
+Readers trust a tool that explains before it lists, is precise, honest about its simplifications, and stays out of the way. Concretely:
+
+- **Understood in a minute.** A newcomer gets the idea from the story at the top of the page before meeting a single complexity table.
 
 - **Real code, not pseudocode.** The C++ in the editor is what runs. One click opens the implementation behind the visual on GitHub, at the line of the current step.
 - **Exact details, with sources.** Every complexity claim links to cppreference or the standard. Every byte count names its platform and library, for example x86-64, libstdc++ 16, glibc.
@@ -14,11 +16,11 @@ Programmers trust a tool that is fast, precise, honest about its simplifications
 - **Speed and no friction.** Instant load, no login, no cookie wall, no pop-ups, no ads inside content.
 - **Keyboard first.** ⌘K search, ← → to step, space to play, `/` to focus search.
 - **Linkable state.** Every view, input and step is in the URL, so an exact moment can be shared in a chat, a PR or an answer.
-- **Dense, not cluttered.** Like cppreference or a man page: a lot of information in a layout that never changes, nothing decorative.
+- **Calm, not cluttered.** One idea at a time, in a layout that never changes. Depth is one click away, never in the way.
 - **Readable without JavaScript.** Explanations and tables are static HTML. Only the visual needs scripts.
 - **Open and reproducible.** Edit-on-GitHub on every page, a changelog, and `git clone` plus one command to run it locally.
 
-What makes programmers leave: marketing copy, gradients, stock illustrations, animations that can't be paused, and vague claims like "blazing fast".
+What makes readers leave: a wall of jargon before the first picture, marketing copy, stock illustrations, animations that can't be paused, and vague claims like "blazing fast".
 
 ## The visual language
 
@@ -41,14 +43,15 @@ Every visual on the site is built from the same small vocabulary, so after one p
 
 1. **Colour means state, never decoration.** Four roles only: neutral (default), _active_ (touched in this step), _changed_ (written in this step) and _done_ (final, sorted, visited). Roles also differ in lightness and outline, so they work in greyscale and for colour-blind readers. Red is reserved for a broken invariant or an error.
 2. **Position means something.** Contiguous memory is one row in address order. Heap nodes sit apart. Trees grow downward from the root. Graph nodes keep their position for the whole run.
-3. **Nothing moves unless the data moved.** Animation shows a real change only: a copy, a swap, a pointer re-linked. The same element is the same box in every step, so the eye can follow it. Motion lasts 150 to 250 ms and respects reduced-motion settings.
+3. **Nothing moves unless the data moved.** Animation shows a real change only: a copy, a swap, a pointer re-linked. The same element is the same box in every step, so the eye can follow it. Motion lasts about 500 ms, travels on a slight arc and settles with a small overshoot. The camera may zoom to fit when an allocation appears or is freed, and only then. All of it respects reduced-motion settings.
 4. **One change per step.** A step is one event from the trace, with a one-line caption in plain words, for example "55 % 13 = 3. Bucket 3 holds 42 and 3: two comparisons, then 55 is linked in". The caption, the highlighted code line and the highlighted shape always describe the same event.
 5. **Show the invariant.** For algorithms, the region where the invariant holds is shaded: the sorted prefix, the \[lo, hi\] window, the finalized set. This is usually what makes an algorithm click.
-6. **Two levels of truth.** _Concept_ view shows the idea without implementation details. _Memory_ view shows what the real library does, with sizes in bytes. Same data, same colours, and switching keeps the current step.
+6. **Two levels of truth.** _Picture_ view shows the idea without implementation details. _Memory_ view shows what the real library does, with sizes in bytes. Same data, same colours, and switching keeps the current step.
 7. **Cost is shown where it happens.** Counters for comparisons, allocations and bytes tick next to the visual as you step.
 8. **Small inputs by default.** 5 to 12 elements, chosen to hit the interesting case: a collision, a rotation, a resize. Large inputs switch to an aggregate view (for example a histogram of chain lengths), never thousands of tiny boxes.
 9. **Label the thing, not a legend.** Names sit next to what they name. The only legend is the one-line colour key.
 10. **The five-second test.** Show the first frame to someone for five seconds. They should be able to say what the structure is and where the data lives. If they can't, simplify the frame.
+11. **Hover explains.** Pointing at a shape says what it is and how many bytes it takes on the reference platform, with the bytes drawn as a strip of cells (pointer, value, padding). Nothing is only available on hover: the Memory view shows the same facts.
 
 &#91;embedded content: visual vocabulary · a hash set in Memory view\]
 
@@ -58,11 +61,11 @@ One frame, read with the vocabulary above: cells that touch are one block of mem
 
 Structures are grouped into nine families. Each family has one drawing, so a reader who knows how vectors look already understands strings and ring buffers. The last column is the one moment every page in that family must animate, because it is the moment that makes the structure click.
 
-| Family               | Members                                                     | Concept view                                                           | Memory view                                                              | The moment that makes it click                                                                        |
+| Family               | Members                                                     | Picture view                                                           | Memory view                                                              | The moment that makes it click                                                                        |
 | -------------------- | ----------------------------------------------------------- | ---------------------------------------------------------------------- | ------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------- |
 | Contiguous sequences | array, vector, string, deque, ring buffer, span             | One row of cells with indices, spare capacity dashed                   | Header on the stack (pointer, size, capacity) pointing to one heap block | push\_back past capacity: a block twice the size appears, elements are copied, the old block is freed |
 | Linked               | list, forward\_list, LRU cache                              | Boxes joined by next and prev arrows                                   | Each node at its own address, with its allocation overhead               | Insert in the middle: two pointers change, nothing shifts                                             |
-| Hash tables          | unordered\_set, unordered\_map, flat hash set, Bloom filter | A column of buckets with chains, or a slot array with probe paths      | Bucket array plus nodes, or control bytes plus slots                     | A collision, then a rehash where every key moves to its new bucket                                    |
+| Hash tables          | unordered\_set, unordered\_map, flat hash set, Bloom filter | A row of buckets with chains below, or a slot array with probe paths   | Bucket array plus nodes, or control bytes plus slots                     | A collision, then a rehash where every key moves to its new bucket                                    |
 | Trees                | BST, red-black tree (set, map), AVL, B-tree, trie           | Top-down tree, each node in a fixed slot                               | Nodes with left, right, parent and colour fields                         | A rotation: three pointers change and a subtree swings across                                         |
 | Heaps                | binary heap, priority\_queue                                | The tree and the array it lives in, drawn together and linked by index | A plain vector                                                           | Sift-up: a swap travels up one path, and both views move together                                     |
 | Graphs               | adjacency list, adjacency matrix, union-find                | Nodes at fixed positions with edges                                    | vector of vectors, or a compressed edge array                            | BFS spreading as a wave; union-find paths flattening                                                  |
@@ -88,19 +91,21 @@ An algorithm is shown as a series of states: the picture is the state, each step
 
 Every topic page has the same sections in the same order, so readers always know where to look and contributors always know what to write.
 
-1. **Header.** Name, C++ type and header (`std::unordered_set<Key>`, `<unordered_set>`) and one sentence on what it is.
-2. **At a glance.** Complexity per operation (average and worst), memory per element, ordered or not, pointer stability.
-3. **The interactive block.** Visual on the left, code on the right, step bar and caption under the visual, Concept / Memory / Cost tabs.
-4. **How it works.** At most 300 words, linked to steps ("see step 5").
+1. **Header.** Name, one plain sentence on what it does for you ("Finds any key in about one step…"), and chips for the C++ type, the header, the headline complexity and one key property.
+2. **The story.** Three to six chapters written for someone who has never met the topic, each at most 60 words plus one line of the example program. The picture is pinned beside the chapters and plays each chapter's steps as it reaches the middle of the screen. A chapter names the operation it plays (`insert(12)`), never a step number, so a trace change cannot silently break it. The last chapter says why the structure is fast, and when it isn't.
+3. **Explore.** The full player: the picture with Picture / Memory / Cost tabs, the reader's program next to it ("Your program", with "Inside insert()" one tab away), a one-sentence caption, a timeline whose markers name the interesting moments (collision, grow), controls, live counters, presets that hit the interesting cases, and the call editor.
+4. **Good to know.** Speed, memory and order as three short cards (complexity per operation with average and worst case, memory per element on the reference platform, ordering and pointer stability), with the full table one click away.
 5. **When to use it, and when not.** Ends with a link to the comparison page.
-6. **Gotchas.** Iterator invalidation, worst cases, surprising behaviour.
+6. **Watch out for.** Iterator invalidation, worst cases, surprising behaviour.
 7. **Practice.** Problems that use it, each one opening with this structure already visualized.
 8. **Sources.** cppreference, the standard section, the library source file and version, books or papers.
 9. **Footer.** Edit on GitHub, last reviewed date, contributors.
 
+The design reference for this page is `docs/design/prototype/hash-set.html`.
+
 ## Site structure
 
-The site is a flat set of predictable URLs with search as the main entry point. The home page is an index, not a landing page.
+The site is a flat set of predictable URLs with search as the main entry point. The home page is search plus an index of every topic by family, each with a small frame of its picture, not a landing page.
 
 | Section             | URL           | Holds                                                         |
 | ------------------- | ------------- | ------------------------------------------------------------- |
@@ -131,7 +136,7 @@ heapview/
 ├── content/
 │   └── ds/hash-set/
 │       ├── topic.yaml       # metadata: complexity, memory, related topics, sources
-│       ├── index.md         # the prose sections of the page
+│       ├── index.md         # the story chapters and the prose sections
 │       ├── impl.hpp         # instrumented implementation that emits events
 │       ├── examples/
 │       │   ├── basic.cpp    # default code in the editor
@@ -158,8 +163,8 @@ complexity:
   insert: { avg: "O(1)", worst: "O(n)" }
   erase: { avg: "O(1)", worst: "O(n)" }
 memory:
-  per_element: "about 32 B per node plus 8 B per bucket"
-  measured_on: "x86-64, libstdc++ 16, glibc malloc"
+  per_element: "16 B per node for int, plus 8 B per bucket and a 56 B object"
+  measured_on: "x86-64, libstdc++ 16"
 properties: { ordered: false, pointer_stable: true, contiguous: false }
 related: [hash-map, flat-hash-set, set, bloom-filter]
 compare: [sets]
@@ -178,7 +183,7 @@ sources:
 - Every statement about library behaviour links to the library source file and version.
 - From any step, "view source" opens `impl.hpp` on GitHub at the line that emitted the event.
 
-**Checks on every pull request.** The examples compile. Trace snapshots are unchanged unless the change says why. A differential test confirms the model behaves like the real `std::` container (same bucket count, same iteration order). The page has all nine sections. Every link resolves. The visual passes the accessibility checks.
+**Checks on every pull request.** The examples compile. Trace snapshots are unchanged unless the change says why. A differential test confirms the model behaves like the real `std::` container (same bucket count, same iteration order). The page has all nine sections, and every story chapter finds the operation it names. Every link resolves. The visual passes the accessibility checks.
 
 ## Technical architecture
 
@@ -190,7 +195,7 @@ Because all four views replay the same trace, they can never disagree, and switc
 
 - **Instrumented containers.** `hv::unordered_set` has the same API as `std::unordered_set` and records events such as `hash`, `compare`, `alloc`, `link` and `rehash`. `std::source_location` (C++20) stamps each event with its code line, which is what highlights the line in the editor.
 - **Model, then verify.** The containers are faithful models of a named library (libstdc++ first), not wrappers around its internals, which change between versions. Differential tests run the model and the real container side by side and compare bucket counts, iteration order and sizes.
-- **Compiling in the browser.** Version 1 ships precompiled examples with editable inputs: fast and simple. Version 2 adds a full editor using clang compiled to WebAssembly, downloaded once and cached.
+- **Running the reader's code.** The launch ships precompiled examples plus a call editor: the reader types calls on the topic's container (`s.insert(17); s.erase(7); s.find(42);`), which the WebAssembly module parses and runs on the same instrumented model, so the picture, code line and counters work as for the examples. A full editor using clang compiled to WebAssembly, downloaded once and cached, comes after launch.
 - **Trace limits.** Traces stop at about 10,000 events. Past that, the page switches to aggregate views.
 - **Rendering.** SVG up to a few hundred shapes (crisp, accessible, easy to test), canvas beyond that. Layout is deterministic: the same input always gives the same picture, so snapshot tests work.
 - **Benchmarks** run in WebAssembly and show ratios, not absolute times.
@@ -198,17 +203,43 @@ Because all four views replay the same trace, they can never disagree, and switc
 
 ## Look and feel
 
-The site should look like a well-made tool, not a product: closer to cppreference and Compiler Explorer than to a startup landing page. The only colour on screen should be the state colours inside the visuals.
+The site looks like a beautifully printed textbook that moves: warm, calm and made for reading, and recognisably Heapview from a single frame. The reference is `docs/design/prototype/hash-set.html`; [ADR 0003](adr/0003-design-and-launch-scope.md) records the styles it was chosen over.
 
-- **Two typefaces.** A plain sans for prose and a monospace for code and every value, index and address.
-- **A near-monochrome interface.** Greys, 1 px borders, small corner radius, no shadows or gradients.
-- **Dense by default.** 14 to 15 px base size, tables instead of cards, small headings, no hero section.
-- **Light and dark themes** that follow the operating system.
-- **No illustrations, emoji or marketing copy.** The home page is search plus an index.
-- **Motion only inside visuals**, and only for real data changes.
-- **Accessible.** Everything works from the keyboard, the colour roles work for colour-blind readers, and every animation has its written transcript.
+**Type.** Three families, all under the [SIL Open Font License](https://openfontlicense.org) and self-hosted, so the site makes no third-party requests:
 
-Sites worth studying: cppreference (reference layout), Compiler Explorer (code next to output), pkg.go.dev and MDN (documentation structure), VisuAlgo (custom inputs), Python Tutor (memory pictures from real code).
+| Role                                    | Typeface                                                            | Use                                                                                                |
+| --------------------------------------- | ------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------- |
+| Headings and margin notes               | [Newsreader](https://github.com/productiontype/Newsreader), 500     | Page titles, section and chapter titles, the italic subtitle, notes in the picture ("_5 buckets_") |
+| Interface and prose                     | [Schibsted Grotesk](https://github.com/schibsted/schibsted-grotesk) | Body text at 17 px with a 1.65 line height, captions, controls                                     |
+| Code and every value, index and address | [IBM Plex Mono](https://github.com/IBM/plex)                        | The program, keys, bucket indices, byte counts                                                     |
+
+**Colour.** Ink on paper for the interface; colour inside the picture still means state only (rule 1). State fills with the same outline width differ in lightness by at least 1.5:1, so the picture reads in greyscale; `engine/render/src/roles.test.ts` checks both this and text contrast. The logo borrows the _changed_ colour.
+
+| Token                     | Light                         | Dark                          |
+| ------------------------- | ----------------------------- | ----------------------------- |
+| Paper (page background)   | `#F5F0E6`                     | `#15120E`                     |
+| Surface (cards, picture)  | `#FBF8F1`                     | `#1D1914`                     |
+| Ink, ink 2, ink 3 (text)  | `#1E1B16` `#5A5347` `#6B6459` | `#EFE8DA` `#B4AA98` `#918776` |
+| Lines                     | `#E2D9C8` `#CFC4AE`           | `#2E2820` `#423A2F`           |
+| Active: fountain-pen blue | `#2E4C9E` on `#E3E9F7`        | `#7E9BEA` on `#1C2747`        |
+| Changed: pencil vermilion | `#D2582A` on `#F3AD7F`        | `#F08A55` on `#6A3921`        |
+| Done: moss                | `#4D7B36` on `#B6D29D`        | `#8DBF6E` on `#2B4221`        |
+
+**The picture's signature.** Every family draws with the same hand: ink outlines, a small printed shadow under each node tinted by its state, pen arrows with open heads that curve gently when their ends are not aligned, italic margin notes, and a faint dot grid behind it all. Keys travel on a slight arc (rule 3).
+
+**Shape and space.** 10 px corners on cards and 7 px on nodes and controls, 1 px lines, soft shadows only on cards. Prose is at most about 68 characters wide. The picture is as large as the space allows, never drawn at a fixed small size.
+
+**Small touches.** Hovering a shape shows its bytes (rule 11). Soft sounds for each kind of step can be turned on and are off by default; they never carry information the picture and caption don't. The logo is a tiny heap: a tree drawn over the three array cells that store it, beside the word "heap*view*" in Newsreader, "view" in italic.
+
+**Always.**
+
+- Light and dark themes follow the operating system, with a toggle.
+- No illustrations, emoji or marketing copy. The home page is search plus the topic index.
+- Motion only inside the picture, and only for real data changes.
+- Accessible: everything works from the keyboard, text meets [WCAG 2.2](https://www.w3.org/TR/WCAG22/) AA contrast (every text colour is at least 4.6:1 on its background; axe checks it in CI), the colour roles work for colour-blind readers, every animation has its written transcript, and reduced motion is respected.
+- Works from a 360 px wide phone up: on narrow screens the picture pins to the top while the story scrolls under it.
+
+Sites worth studying: Sam Rose's interactive essays (pacing for beginners), Bartosz Ciechanowski's explainers (diagram craft), Red Blob Games (pictures you play with), Python Tutor (memory pictures from real code), Compiler Explorer (code next to output), cppreference (reference layout).
 
 ## Tech stack
 
@@ -286,32 +317,52 @@ The repo should read like it was written by a careful senior engineer: small rev
 
 Each question below has a recommended answer. Each becomes an ADR in the first days, so the reasoning lives in the repo.
 
-| Decision               | Recommendation                                                                                                                                                   | Reason                                                                                    |
-| ---------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------- |
-| Name                   | Keep "Heapview" as a working name; confirm the GitHub name and a domain are free on day 1                                                                        | Renaming later breaks links                                                               |
-| Licence                | MIT for code, CC BY 4.0 for written content                                                                                                                      | Common for learning sites; lets anyone reuse explanations with credit                     |
-| Reference platform     | x86-64, GCC 16 libstdc++, glibc malloc                                                                                                                           | One fixed point for every byte count                                                      |
-| Sizes in the browser   | Memory view shows reference-platform sizes computed by the model, never `sizeof` at runtime                                                                      | WebAssembly is 32-bit: pointers there are 4 bytes, not 8, so runtime sizes would be wrong |
-| Trace format           | A versioned JSON Schema (`trace.schema.json`, v1) is the single source of truth; TypeScript types are generated from it, and the C++ writer is tested against it | The contract between C++ and the visuals must not drift                                   |
-| Code execution in v0.1 | Precompiled examples with editable inputs; arbitrary user code comes later                                                                                       | Ships in two weeks; full in-browser compiling is a project of its own                     |
-| Scope of v0.1          | vector, hash set, binary heap, binary search                                                                                                                     | A sequence, a hash table, a tree in an array, and one algorithm with an invariant         |
+| Decision             | Recommendation                                                                                                                                                   | Reason                                                                                    |
+| -------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------- |
+| Name                 | Keep "Heapview" as a working name; confirm the GitHub name and a domain are free on day 1                                                                        | Renaming later breaks links                                                               |
+| Licence              | MIT for code, CC BY 4.0 for written content                                                                                                                      | Common for learning sites; lets anyone reuse explanations with credit                     |
+| Reference platform   | x86-64, GCC 16 libstdc++, glibc malloc                                                                                                                           | One fixed point for every byte count                                                      |
+| Sizes in the browser | Memory view shows reference-platform sizes computed by the model, never `sizeof` at runtime                                                                      | WebAssembly is 32-bit: pointers there are 4 bytes, not 8, so runtime sizes would be wrong |
+| Trace format         | A versioned JSON Schema (`trace.schema.json`, v1) is the single source of truth; TypeScript types are generated from it, and the C++ writer is tested against it | The contract between C++ and the visuals must not drift                                   |
+| Audience             | Beginners first, every detail an expert wants one click away                                                                                                     | A page that only experts can read helps the fewest people                                 |
+| Design               | Paper: serif headings, warm paper palette, a signature picture style ([ADR 0003](adr/0003-design-and-launch-scope.md))                                           | Distinctive, calm and made for reading; recognisable from one frame                       |
+| Code execution       | Precompiled examples plus a call editor at launch; full C++ compiled in the browser after launch                                                                 | The call editor covers what learners try first, with no compiler download                 |
+| Launch scope         | The full catalogue under _Road to launch_, about 70 pages                                                                                                        | A visitor should find what they need in nearly every case                                 |
 
-## Two-week plan
+## Road to launch
 
-Ten working days end with release v0.1.0: four topics live, every check in CI, and a public changelog. Each day merges at least one pull request, each linked to an issue in the "v0.1" milestone. Weekends are buffer.
+The first public release, v1.0.0, is the full site rather than a minimal one: someone looking for a data structure, an algorithm or the idea behind them finds it in nearly every case, explained for a newcomer and exact for an expert. Days 1 to 8 of the original two-week plan built the foundation (repo, toolchain, trace format, WebAssembly, renderer, player, and the vector and hash set models). The rest is organised in phases, each a series of small pull requests under the "Launch" milestone.
 
-| Day | Pull requests                                                                                                                                                                                  | Done when                                                                     |
-| --- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------- |
-| 1   | Repo foundation: README, LICENSE, CONTRIBUTING, CODE\_OF\_CONDUCT, SECURITY, this blueprint in `docs/`, ADR 0001 (stack), pnpm workspace, Biome, TypeScript config, CI with lint and typecheck | CI is green and the issue board holds the plan                                |
-| 2   | Astro site skeleton: layout, home index, topic route, Zod schema for `topic.yaml`, deploy to GitHub Pages                                                                                      | A live URL shows a placeholder topic page with all nine sections              |
-| 3   | C++ toolchain: CMake presets, Catch2, clang-format, clang-tidy, sanitizers in CI. Trace library and `trace.schema.json` v1, ADR 0002 (trace format)                                            | A unit test emits a trace that validates against the schema                   |
-| 4   | Emscripten build in CI; the site loads the module, runs an example and receives its trace                                                                                                      | A page shows a trace that came from WebAssembly                               |
-| 5   | Renderer primitives (cell row, node, pointer, caret, region) as pure layout functions with tests; `docs/visual-style.md`                                                                       | A primitives demo page passes its screenshot tests                            |
-| 6   | Player: step model, controls, keyboard, URL state, captions, read-only CodeMirror with line highlight                                                                                          | Any trace can be stepped by keyboard, and reloading the URL restores the step |
-| 7   | Vector topic end to end: model, differential test against `std::vector`, Concept and Memory views, the reallocation animation                                                                  | The vector page is complete, sources included                                 |
-| 8   | Hash set topic: model, differential tests on bucket count and iteration order, Concept, Memory and Cost views                                                                                  | The collision and the rehash animate correctly                                |
-| 9   | Binary heap topic (tree and array linked) and binary search (invariant shading)                                                                                                                | Both pages are complete                                                       |
-| 10  | Release: Pagefind search, accessibility pass, written transcripts, README screenshots, release notes, tag v0.1.0                                                                               | v0.1.0 is tagged and live                                                     |
+| Phase                 | Pull requests                                                                                                                                                                                                                       | Done when                                                                                     |
+| --------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------- |
+| 1. Design system      | Paper tokens and self-hosted fonts; logo and favicon; header, footer and page layout; theme toggle; the home index restyled; a performance budget measured and checked in CI                                                        | Every existing page uses Paper in light and dark, screenshot baselines updated                |
+| 2. The new topic page | Signature drawing primitives (printed shadows, pen arrows, margin notes, arc motion, camera); story component; player redesign (timeline markers, program and inside-the-call tabs, presets, counters); hover bytes; optional sound | The vector and hash set pages match the reference and pass screenshot, keyboard and axe tests |
+| 3. The call editor    | Call parser in the WebAssembly module, inline errors, the models' remaining operations (`erase`, `find`, `pop_back`, ...)                                                                                                           | A reader can type their own calls on both pages and step through them                         |
+| 4. Topic families     | One family at a time: its shared renderer first, then its topics from the catalogue below                                                                                                                                           | Every catalogue topic is live and passes the topic checks                                     |
+| 5. Launch             | Pagefind search, comparison pages, learning paths, a full accessibility and performance pass, README screenshots, changelog, tag v1.0.0                                                                                             | v1.0.0 is tagged and live                                                                     |
+
+**Launch catalogue.** About 70 pages. Each data structure models the libstdc++ 16 container where one exists; each algorithm runs as real C++.
+
+| Family                | Topics                                                                                                                                     |
+| --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
+| Contiguous sequences  | array, vector, string, deque, ring buffer, span and string\_view                                                                           |
+| Linked                | list, forward\_list, LRU cache                                                                                                             |
+| Adapters              | stack, queue                                                                                                                               |
+| Hash tables           | unordered\_set, unordered\_map, open addressing (flat hash set), Bloom filter                                                              |
+| Trees                 | binary search tree, red-black tree (set and map), AVL tree, B-tree, trie, segment tree, Fenwick tree                                       |
+| Heaps                 | binary heap and priority\_queue                                                                                                            |
+| Graphs                | adjacency list and matrix, union-find                                                                                                      |
+| Bits                  | bitset and bit tricks                                                                                                                      |
+| Searching             | linear search, binary search (lower\_bound and upper\_bound)                                                                               |
+| Sorting               | insertion, selection, bubble, merge, quick, heap, counting and radix sort; std::sort (introsort)                                           |
+| Graph algorithms      | BFS, DFS, topological sort, Dijkstra, Bellman-Ford, Floyd-Warshall, Prim, Kruskal                                                          |
+| Patterns              | two pointers, sliding window, prefix sums, monotonic stack, recursion and backtracking                                                     |
+| Dynamic programming   | Fibonacci with memoisation, coin change, 0/1 knapsack, longest increasing subsequence, longest common subsequence, edit distance           |
+| Strings               | KMP, Rabin-Karp (rolling hash)                                                                                                             |
+| Complexity            | Big-O and growth, amortized analysis                                                                                                       |
+| Memory and modern C++ | stack and heap, pointers and references, padding and alignment, caches and locality, iterator invalidation, move semantics, smart pointers |
+
+The sections for concurrency, low-latency, tools and the problems library, and the full in-browser compiler, come after launch.
 
 ## Sources
 
