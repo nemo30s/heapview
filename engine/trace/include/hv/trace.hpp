@@ -5,6 +5,7 @@
 /// engine/trace/trace.schema.json (ADR 0002). Containers call emit(); a session collects the
 /// events and writes them as JSON.
 
+#include <cstddef>
 #include <cstdint>
 #include <initializer_list>
 #include <source_location>
@@ -68,12 +69,16 @@ struct event {
 void emit(kind k, std::initializer_list<field> data,
           std::source_location where = std::source_location::current());
 
+/// Events a session keeps before it stops recording. Past this the page shows aggregate views
+/// instead of steps (blueprint, technical architecture).
+inline constexpr std::size_t default_max_events = 10'000;
+
 /// Records every event emitted on this thread while it is alive. Sessions nest: the innermost one
 /// records, and the outer one resumes when it ends. Without a session, emit() does nothing, so
 /// instrumented code also runs untraced, for example in differential tests.
 class session {
 public:
-    session() noexcept;
+    explicit session(std::size_t max_events = default_max_events) noexcept;
     ~session();
     session(const session&) = delete;
     session& operator=(const session&) = delete;
@@ -82,6 +87,9 @@ public:
 
     [[nodiscard]] std::span<const event> events() const noexcept { return events_; }
 
+    /// True once an event was dropped because the session already held `max_events`.
+    [[nodiscard]] bool truncated() const noexcept { return truncated_; }
+
     /// The trace as JSON, one event per line so snapshot diffs stay readable.
     [[nodiscard]] std::string json() const;
 
@@ -89,6 +97,8 @@ private:
     friend void emit(kind k, std::initializer_list<field> data, std::source_location where);
 
     std::vector<event> events_;
+    std::size_t max_events_;
+    bool truncated_ = false;
     session* outer_;
 };
 

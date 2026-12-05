@@ -111,14 +111,17 @@ std::string_view name(kind k) noexcept {
     return "";
 }
 
-session::session() noexcept : outer_{std::exchange(current(), this)} {}
+session::session(std::size_t max_events) noexcept
+    : max_events_{max_events}, outer_{std::exchange(current(), this)} {}
 
 session::~session() {
     current() = outer_;
 }
 
 std::string session::json() const {
-    std::string out = R"({"version":1,"events":[)";
+    std::string out = R"({"version":1,"truncated":)";
+    out += truncated_ ? "true" : "false";
+    out += R"(,"events":[)";
     for (std::size_t i = 0; i < events_.size(); ++i) {
         const event& e = events_[i];
         out += i == 0 ? "\n" : ",\n";
@@ -142,6 +145,10 @@ std::string session::json() const {
 void emit(kind k, std::initializer_list<field> data, std::source_location where) {
     session* target = current();
     if (target == nullptr) {
+        return;
+    }
+    if (target->events_.size() >= target->max_events_) {
+        target->truncated_ = true;
         return;
     }
     event e{.kind = k, .file = where.file_name(), .line = where.line(), .data = {}};
