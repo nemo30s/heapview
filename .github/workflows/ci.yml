@@ -25,6 +25,8 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: pnpm lint
+      - name: Generated files are up to date
+        run: pnpm generate && git diff --exit-code
       - run: pnpm typecheck
       - run: pnpm test
       - run: pnpm build

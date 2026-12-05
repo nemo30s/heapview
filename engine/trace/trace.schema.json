@@ -1,0 +1,75 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://nemo30s.github.io/heapview/trace.schema.json",
+  "title": "Trace",
+  "description": "Events recorded while instrumented C++ runs, in the order they happened. One event is one step of the visual. See docs/adr/0002-trace-format.md.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["version", "events"],
+  "properties": {
+    "version": {
+      "description": "Major version of this format. Additive changes keep it; anything else bumps it.",
+      "const": 1
+    },
+    "events": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/event" }
+    }
+  },
+  "$defs": {
+    "event": {
+      "title": "TraceEvent",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["kind", "file", "line", "data"],
+      "properties": {
+        "kind": { "$ref": "#/$defs/kind" },
+        "file": {
+          "description": "Repository-relative path of the source file that emitted the event.",
+          "type": "string",
+          "pattern": "^[^/]"
+        },
+        "line": {
+          "description": "1-based line of the emitting call, from std::source_location.",
+          "type": "integer",
+          "minimum": 1
+        },
+        "data": {
+          "description": "Named values the caption and the visual need for this event.",
+          "type": "object",
+          "propertyNames": { "pattern": "^[a-z][a-z0-9_]*$" },
+          "additionalProperties": { "$ref": "#/$defs/value" }
+        }
+      }
+    },
+    "kind": {
+      "title": "TraceEventKind",
+      "enum": [
+        "alloc",
+        "free",
+        "hash",
+        "compare",
+        "link",
+        "rehash",
+        "copy",
+        "move",
+        "swap",
+        "write",
+        "visit",
+        "push",
+        "pop",
+        "call",
+        "return"
+      ]
+    },
+    "value": {
+      "title": "TraceValue",
+      "description": "Integers stay within ±(2^53 − 1) so JavaScript reads them exactly; wider values, such as 64-bit hashes, are written as decimal strings.",
+      "anyOf": [
+        { "type": "integer", "minimum": -9007199254740991, "maximum": 9007199254740991 },
+        { "type": "string" },
+        { "type": "boolean" }
+      ]
+    }
+  }
+}

@@ -1,0 +1,6 @@
+{
+  "version": 1,
+  "events": [
+    { "kind": "hash", "file": "a.hpp", "line": 1, "data": { "hash": 18446744073709551615 } }
+  ]
+}
