@@ -7,3 +7,6 @@ test-results/
 playwright-report/
 *.tsbuildinfo
 .DS_Store
+
+# WebAssembly build output, produced by the wasm preset
+site/public/wasm/
