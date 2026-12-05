@@ -1,0 +1,28 @@
+---
+import TraceExplorer from "../../components/TraceExplorer.svelte";
+import Base from "../../layouts/Base.astro";
+import { assetPath, repoUrl, withBase } from "../../lib/links";
+
+const base = import.meta.env.BASE_URL;
+const example = `${repoUrl}/blob/main/engine/wasm/examples/linear_search.cpp`;
+---
+
+<Base
+  title="Trace explorer · Heapview"
+  description="Run C++ compiled to WebAssembly in your browser and read the trace it records."
+>
+  <nav aria-label="Breadcrumbs">
+    <ol class="inline-list">
+      <li><a href={withBase(base, "")}>Home</a></li>
+      <li aria-current="page">Trace explorer</li>
+    </ol>
+  </nav>
+  <h1>Trace explorer</h1>
+  <p>
+    Runs <a href={example}><code>linear_search.cpp</code></a>, compiled to WebAssembly, on your
+    input, in your browser. Each row is one event the C++ recorded, with the line that emitted it.
+    The trace is checked against <code>trace.schema.json</code> before it is shown.
+  </p>
+  <TraceExplorer client:load moduleUrl={assetPath(base, "wasm/heapview.mjs")} repoUrl={repoUrl} />
+  <noscript><p>The trace explorer runs WebAssembly, which needs JavaScript.</p></noscript>
+</Base>

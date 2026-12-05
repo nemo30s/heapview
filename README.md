@@ -24,6 +24,7 @@ pnpm dev    # http://localhost:4321/heapview/
 
 python3 -m pip install -r tools/requirements.txt   # pinned CMake, Ninja, clang-format, clang-tidy
 cmake --workflow --preset debug                    # build and test the C++ engine
+cmake --workflow --preset wasm                     # with Emscripten 7.0.1 active: site/public/wasm
 ```
 
 ## How it works
