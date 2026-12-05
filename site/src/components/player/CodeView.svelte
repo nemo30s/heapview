@@ -40,14 +40,14 @@ const current = StateField.define<DecorationSet>({
 // Near-monochrome, like the rest of the interface: the only colour is the highlighted line.
 const highlight = HighlightStyle.define([
   { tag: [tags.keyword, tags.controlKeyword, tags.modifier], fontWeight: "600" },
-  { tag: tags.comment, color: "var(--fg-muted)", fontStyle: "italic" },
+  { tag: tags.comment, color: "var(--ink-2)", fontStyle: "italic" },
 ]);
 
 const active = roleCss("active");
 const theme = EditorView.theme({
-  "&": { fontSize: "13px", backgroundColor: "transparent", color: "var(--fg)" },
+  "&": { fontSize: "13px", backgroundColor: "transparent", color: "var(--ink)" },
   ".cm-scroller": { fontFamily: "var(--font-mono)", lineHeight: "1.5" },
-  ".cm-gutters": { backgroundColor: "transparent", color: "var(--fg-muted)", border: "none" },
+  ".cm-gutters": { backgroundColor: "transparent", color: "var(--ink-2)", border: "none" },
   ".hv-current": { backgroundColor: active.fill, boxShadow: `inset 3px 0 ${active.stroke}` },
 });
 
@@ -89,8 +89,8 @@ $effect(() => {
 
 <style>
   .code {
-    border: 1px solid var(--border);
-    border-radius: var(--radius);
+    border: 1px solid var(--line);
+    border-radius: var(--r-sm);
   }
 
   .code :global(.cm-editor) {

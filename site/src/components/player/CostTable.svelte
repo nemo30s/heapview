@@ -60,7 +60,7 @@ const totals = $derived(
   th,
   td {
     padding: 0.25rem 0.5rem;
-    border-bottom: 1px solid var(--border);
+    border-bottom: 1px solid var(--line);
     text-align: start;
   }
 
@@ -69,13 +69,13 @@ const totals = $derived(
   }
 
   tr[aria-current="step"] {
-    background: var(--bg-subtle);
+    background: var(--sunk);
     font-weight: 600;
   }
 
   tfoot th,
   tfoot td {
     border-bottom: none;
-    border-top: 2px solid var(--border);
+    border-top: 2px solid var(--line);
   }
 </style>

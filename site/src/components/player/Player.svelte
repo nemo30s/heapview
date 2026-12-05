@@ -213,7 +213,7 @@ function onkeydown(e: KeyboardEvent) {
   }
 
   .counters dt {
-    color: var(--fg-muted);
+    color: var(--ink-2);
   }
 
   .counters dd {
