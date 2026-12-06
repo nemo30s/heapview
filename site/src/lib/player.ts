@@ -80,6 +80,18 @@ export function labelled(
   return steps;
 }
 
+/**
+ * The line of the reader's program, counted from 1, that is running at `step`: the operation the
+ * step belongs to. Step 0 runs none.
+ */
+export function programLine(
+  operations: readonly { readonly first: number; readonly last: number }[],
+  step: number,
+): number | undefined {
+  const i = operations.findIndex((op) => op.first <= step && step <= op.last);
+  return i === -1 ? undefined : i + 1;
+}
+
 /** `step` as a whole number in 0..count. */
 export function clampStep(step: number, count: number): number {
   return Number.isFinite(step) ? Math.min(Math.max(Math.trunc(step), 0), count) : 0;

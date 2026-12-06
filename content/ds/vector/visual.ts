@@ -174,7 +174,7 @@ function blockFrame(
   return region(key, label, [row.bounds], { labelAt });
 }
 
-/** Concept view: the elements as one row with spare capacity dashed, and a new block beside it. */
+/** Picture view: the elements as one row with spare capacity dashed, and a new block beside it. */
 export function conceptScene(events: readonly TraceEvent[], step: number): Scene {
   const state = replay(events, step);
   const slots = { origin: { x: 0, y: 0 }, gap: 24 };
@@ -304,13 +304,13 @@ export function operations(events: readonly TraceEvent[]): Operation[] {
   });
 }
 
-/** The vector topic's visual: Concept and Memory views of push_back. */
+/** The vector topic's visual: Picture and Memory views of push_back. */
 export const visual: TopicVisual = {
   entry: "hv_vector_push_back",
   defaultInput: "3, 1, 4, 1, 5",
   source: "content/ds/vector/impl.hpp",
   views: [
-    { id: "concept", label: "Concept" },
+    { id: "concept", label: "Picture" },
     { id: "memory", label: "Memory" },
   ],
   startCaption: (input) => `Push ${values(input).join(", ")} onto an empty std::vector<int> v.`,
@@ -326,10 +326,12 @@ export const visual: TopicVisual = {
     return events.slice(0, i).some((e) => e.kind === "alloc") ? "grow" : "allocate";
   },
   operations,
+  statement: (name) => (name === "v" ? "std::vector<int> v;" : `v.${name};`),
+  call: "push_back",
   scene: (view, events, step) =>
     view === "memory" ? memoryScene(events, step) : conceptScene(events, step),
   title: (view, input) =>
-    `${view === "memory" ? "Memory view" : "Concept view"} of std::vector<int> after pushing ${values(input).join(", ")}`,
+    `${view === "memory" ? "Memory view" : "Picture view"} of std::vector<int> after pushing ${values(input).join(", ")}`,
 };
 
 /** The caption of the step that ends with `events[i]`. */

@@ -1,8 +1,10 @@
 import type { TraceEvent } from "@heapview/trace";
-import { describe, expect, it, vi } from "vitest";
-import { userEvent } from "vitest/browser";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { page, userEvent } from "vitest/browser";
 import { render } from "vitest-browser-svelte";
 import { caption, moment, scene } from "../../lib/linear-search";
+// The page's tokens and type, so the card is drawn as on the site.
+import "../../styles/global.css";
 import Player from "./Player.svelte";
 
 const file = "example.cpp";
@@ -108,7 +110,7 @@ describe("player", () => {
     });
     const table = screen.getByRole("table", { name: "Cost of linear search for 8" });
     await expect.element(table).toBeVisible();
-    expect(screen.container.querySelector("svg")).toBeNull();
+    expect(screen.container.querySelector("svg[role=img]")).toBeNull();
     await userEvent.keyboard("{ArrowRight}{ArrowRight}");
     await expect
       .element(screen.getByRole("row", { name: "find(8) 2" }))
@@ -126,5 +128,79 @@ describe("player", () => {
     await userEvent.keyboard("{ArrowRight} ");
     expect(captionText()).toContain("Step 1 of 3.");
     field.remove();
+  });
+});
+
+describe("player card", () => {
+  const views = [
+    { id: "picture", label: "Picture" },
+    { id: "memory", label: "Memory" },
+  ];
+  async function card(initialStep = 0) {
+    const onview = vi.fn<(id: string) => void>();
+    const screen = await render(Player, {
+      props: {
+        events,
+        initialStep,
+        startCaption: "Look for 8.",
+        caption,
+        moment,
+        scene: (step: number) => scene([4, 8, 15], events, step),
+        counters: (step: number) => [{ name: "comparisons", value: Math.min(step, 2) }],
+        sceneTitle: "Linear search for 8",
+        source: { file, text },
+        program: {
+          text: "std::vector<int> v{4, 8, 15};\nfind(v, 8);",
+          line: (step: number) => (step === 0 ? undefined : 2),
+          call: "find",
+        },
+        views,
+        view: "picture",
+        onview,
+      },
+    });
+    const highlighted = () => screen.container.querySelector(".hv-current")?.textContent ?? "";
+    return { screen, onview, highlighted };
+  }
+
+  afterEach(() => {
+    document.documentElement.removeAttribute("style");
+  });
+
+  it("shows the reader's program with the running line, and the model one tab away", async () => {
+    const { screen, highlighted } = await card(1);
+    await expect.poll(highlighted).toBe("find(v, 8);");
+    const inside = screen.getByRole("button", { name: "Inside find()" });
+    await inside.click();
+    await expect.element(inside).toHaveAttribute("aria-pressed", "true");
+    await expect.poll(highlighted).toContain("compare();");
+  });
+
+  it("asks for another view from the tabs on the picture", async () => {
+    const { screen, onview } = await card();
+    await expect
+      .element(screen.getByRole("button", { name: "Picture" }))
+      .toHaveAttribute("aria-pressed", "true");
+    await screen.getByRole("button", { name: "Memory" }).click();
+    expect(onview).toHaveBeenCalledWith("memory");
+  });
+
+  it("steps with the round controls", async () => {
+    const { screen } = await card();
+    const back = screen.getByRole("button", { name: "Previous step" });
+    await expect.element(back).toBeDisabled();
+    await screen.getByRole("button", { name: "Next step" }).click();
+    await expect.element(screen.getByText("1 / 3")).toBeVisible();
+    await expect.element(back).toBeEnabled();
+  });
+
+  it.each(["light", "dark"])("looks the same in the %s theme", async (name) => {
+    document.documentElement.style.colorScheme = name;
+    await page.viewport(1100, 900);
+    const { screen, highlighted } = await card(2);
+    await expect.poll(highlighted).toBe("find(v, 8);");
+    const player = screen.container.querySelector(".player");
+    if (!(player instanceof HTMLElement)) throw new Error("no player");
+    await expect.element(page.elementLocator(player)).toMatchScreenshot(`player-${name}`);
   });
 });

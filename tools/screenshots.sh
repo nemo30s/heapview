@@ -13,6 +13,6 @@ docker run --rm --platform linux/amd64 -v "$repo":/repo:ro -v "$repo/site/src":/
   pnpm install --frozen-lockfile >/dev/null
   pnpm --filter @heapview/site exec vitest run --project browser "$@"
   if [ "${1:-}" = --update ]; then
-    cp -r site/src/components/render/__screenshots__ /out/components/render/
+    cd site/src && find . -type d -name __screenshots__ -exec cp -r --parents {} /out \;
   fi
 ' sh "$@"

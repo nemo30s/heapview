@@ -325,7 +325,7 @@ function tableLabel(state: HashSetState, t: Table): string {
   return `s: ${state.size} key${state.size === 1 ? "" : "s"}, ${buckets}`;
 }
 
-/** Concept view: a row of buckets, each key in a box hanging under its bucket. */
+/** Picture view: a row of buckets, each key in a box hanging under its bucket. */
 export function conceptScene(events: readonly TraceEvent[], step: number): Scene {
   const state = replay(events, step);
   const r = roles(state, events[step - 1]);
@@ -734,13 +734,13 @@ export function counters(events: readonly TraceEvent[], step: number): readonly 
   ];
 }
 
-/** The hash set topic's visual: Concept, Memory and Cost views of inserting keys. */
+/** The hash set topic's visual: Picture, Memory and Cost views of inserting keys. */
 export const visual: TopicVisual = {
   entry: "hv_hash_set_insert",
   defaultInput: "42, 7, 19, 3, 12, 30",
   source: "content/ds/hash-set/impl.hpp",
   views: [
-    { id: "concept", label: "Concept" },
+    { id: "concept", label: "Picture" },
     { id: "memory", label: "Memory" },
     { id: "cost", label: "Cost" },
   ],
@@ -759,13 +759,15 @@ export const visual: TopicVisual = {
     return kind === "compare" ? "collision" : kind === "rehash" ? "grow" : undefined;
   },
   operations,
+  statement: (name) => (name === "s(5)" ? "std::unordered_set<int> s(5);" : `s.${name};`),
+  call: "insert",
   scene: (view, events, step) =>
     view === "memory" ? memoryScene(events, step) : conceptScene(events, step),
   title: (view, input) => {
     const keys = values(input).join(", ");
     if (view === "cost")
       return `Cost of each operation on std::unordered_set<int> s(5) inserting ${keys}`;
-    return `${view === "memory" ? "Memory view" : "Concept view"} of std::unordered_set<int> after inserting ${keys}`;
+    return `${view === "memory" ? "Memory view" : "Picture view"} of std::unordered_set<int> after inserting ${keys}`;
   },
   counters,
   cost,
