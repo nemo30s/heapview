@@ -1,7 +1,7 @@
 import type { Scene } from "@heapview/render";
 import type { TraceEvent } from "@heapview/trace";
 
-/** One way to look at a run, such as Concept or Memory (blueprint, rule 6). */
+/** One way to look at a run, such as Picture or Memory (blueprint, rule 6). */
 export interface View {
   readonly id: string;
   readonly label: string;
@@ -70,6 +70,10 @@ export interface TopicVisual {
   moment(events: readonly TraceEvent[], i: number): string | undefined;
   /** The calls of the run in order, which together cover every event. */
   operations(events: readonly TraceEvent[]): readonly Operation[];
+  /** The line of the reader's program that makes an operation, such as `s.insert(42);`. */
+  statement(name: string): string;
+  /** The member function the "Inside" tab shows the model of, such as `insert`. */
+  readonly call: string;
   /** The picture after `step` events in `view`. */
   scene(view: string, events: readonly TraceEvent[], step: number): Scene;
   /** What the picture shows, for screen readers. */

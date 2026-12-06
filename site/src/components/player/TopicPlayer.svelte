@@ -2,6 +2,7 @@
 import type { TopicVisual } from "@heapview/content/types";
 import { onMount } from "svelte";
 import { type Heapview, loadHeapview, type RunResult } from "../../lib/heapview";
+import { programLine } from "../../lib/player";
 import { readUrlState, stateHref, writeUrlState } from "../../lib/url-state";
 import Player from "./Player.svelte";
 
@@ -15,6 +16,7 @@ interface Props {
 }
 
 const { topic, moduleUrl, sourceText }: Props = $props();
+const uid = $props.id();
 
 // Each topic's visual is its own chunk, loaded by the page that needs it.
 const visuals = import.meta.glob<{ visual: TopicVisual }>("../../../../content/*/*/visual.ts");
@@ -72,17 +74,20 @@ onMount(async () => {
 });
 </script>
 
-{#if visual !== undefined}
+{#snippet toolbar()}
   <form
     onsubmit={(e) => {
       e.preventDefault();
       execute(0);
     }}
   >
-    <label>Input <input class="mono" size="32" bind:value={input} /></label>
-    <button type="submit" disabled={heapview === undefined}>Run</button>
+    <div class="field">
+      <label for="{uid}-input">Input</label>
+      <input id="{uid}-input" class="mono" bind:value={input} spellcheck="false" />
+      <button type="submit" class="run" disabled={heapview === undefined}>Run</button>
+    </div>
     <div class="presets" role="group" aria-label="Presets">
-      {#each visual.presets as p (p.input)}
+      {#each visual?.presets ?? [] as p (p.input)}
         <button
           type="button"
           aria-pressed={run?.input === p.input}
@@ -93,30 +98,27 @@ onMount(async () => {
           }}>{p.label}</button>
       {/each}
     </div>
-    <fieldset>
-      <legend class="visually-hidden">View</legend>
-      {#each visual.views as v (v.id)}
-        <label class="view">
-          <input type="radio" name="view" value={v.id} checked={view === v.id} onchange={() => choose(v.id)} />
-          {v.label}
-        </label>
-      {/each}
-    </fieldset>
   </form>
-{/if}
+{/snippet}
 
 {#if failed !== undefined}
   <p role="alert">{failed}</p>
-{:else if visual === undefined || run === undefined}
-  <p class="muted">Loading the WebAssembly module…</p>
-{:else if !run.result.ok}
-  <p role="alert">{run.result.error}</p>
+{:else if visual === undefined || run === undefined || !run.result.ok}
+  {#if visual !== undefined}
+    <div class="card">{@render toolbar()}</div>
+  {/if}
+  {#if run !== undefined && !run.result.ok}
+    <p role="alert">{run.result.error}</p>
+  {:else}
+    <p class="muted">Loading the WebAssembly module…</p>
+  {/if}
 {:else}
   {@const v = visual}
   {@const trace = run.result.trace}
   {@const ranOn = run.input}
   {@const costOf = view === "cost" ? v.cost : undefined}
   {@const countersOf = v.counters}
+  {@const ops = v.operations(trace.events)}
   {#key trace}
     <Player
       events={trace.events}
@@ -129,6 +131,15 @@ onMount(async () => {
       counters={countersOf === undefined ? undefined : (s) => countersOf(trace.events, s)}
       sceneTitle={v.title(view, ranOn)}
       source={{ file: v.source, text: sourceText }}
+      program={{
+        text: ops.map((op) => v.statement(op.name)).join("\n"),
+        line: (s) => programLine(ops, s),
+        call: v.call,
+      }}
+      views={v.views}
+      {view}
+      onview={choose}
+      {toolbar}
       onstep={(s) => {
         step = s;
         writeUrl();
@@ -141,53 +152,87 @@ onMount(async () => {
 {/if}
 
 <style>
+  .card {
+    padding: 14px 18px;
+    border: 1px solid var(--line);
+    border-radius: var(--r);
+    background: var(--surface);
+  }
+
   form {
     display: flex;
     flex-wrap: wrap;
-    gap: 0.75rem;
-    align-items: end;
-    margin: 1rem 0;
+    align-items: center;
+    gap: 10px;
   }
 
-  label {
+  .field {
     display: flex;
-    flex-direction: column;
-    gap: 0.25rem;
-    font-size: 0.875rem;
+    flex: 1 1 320px;
+    align-items: center;
+    gap: 8px;
+    max-width: 460px;
+    height: 38px;
+    padding: 0 4px 0 12px;
+    border: 1px solid var(--line-2);
+    border-radius: var(--r-sm);
+    background: var(--bg);
+  }
+
+  .field:focus-within {
+    border-color: var(--ink-2);
+  }
+
+  .field label {
+    color: var(--ink-2);
+    font-size: 14px;
+  }
+
+  .field input {
+    flex: 1;
+    min-width: 0;
+    border: none;
+    outline: none;
+    background: transparent;
+    color: var(--ink);
+    font-size: 14px;
+  }
+
+  .run {
+    height: 30px;
+    padding: 0 14px;
+    border: 1px solid var(--ink);
+    border-radius: 8px;
+    background: var(--ink);
+    color: var(--bg);
+    font: inherit;
+    font-size: 14px;
+    font-weight: 500;
+    cursor: pointer;
   }
 
   .presets {
     display: flex;
     flex-wrap: wrap;
-    gap: 0.375rem;
+    gap: 6px;
   }
 
   .presets button {
-    padding: 0.25rem 0.625rem;
+    height: 30px;
+    padding: 0 12px;
     border: 1px solid var(--line);
-    border-radius: var(--r-sm);
-    background: var(--surface);
+    border-radius: 999px;
+    background: transparent;
     color: var(--ink-2);
     font: inherit;
+    font-size: 13.5px;
     cursor: pointer;
   }
 
+  .presets button:hover,
   .presets [aria-pressed="true"] {
-    border-color: var(--ink-2);
+    border-color: var(--line-2);
     background: var(--sunk);
     color: var(--ink);
-  }
-
-  fieldset {
-    display: flex;
-    gap: 0.75rem;
-    margin: 0;
-    padding: 0;
-    border: none;
-  }
-
-  .view {
-    flex-direction: row;
-    align-items: center;
   }
 </style>

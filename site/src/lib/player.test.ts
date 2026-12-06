@@ -1,5 +1,13 @@
 import { describe, expect, it } from "vitest";
-import { clampStep, createPlayer, labelled, markers, type PlayerState, update } from "./player";
+import {
+  clampStep,
+  createPlayer,
+  labelled,
+  markers,
+  type PlayerState,
+  programLine,
+  update,
+} from "./player";
 
 const player = (step = 0): PlayerState => createPlayer(5, step, [2, 4]);
 
@@ -46,6 +54,20 @@ describe("step model", () => {
     // "allocate" spans 0 to 40 px; "grow" at 50 px would start at 30, so it waits for step 10.
     expect([...labelled(marks, at, (name) => name.length * 5)]).toEqual([2, 10]);
     expect([...labelled(marks, at, () => 10)]).toEqual([2, 5]);
+  });
+
+  it("finds the program line of the operation a step belongs to", () => {
+    const ops = [
+      { first: 1, last: 1 },
+      { first: 2, last: 4 },
+    ];
+    expect([0, 1, 2, 4, 5].map((step) => programLine(ops, step))).toEqual([
+      undefined,
+      1,
+      2,
+      2,
+      undefined,
+    ]);
   });
 
   it("jumps to the next interesting step, or the end when there is none", () => {

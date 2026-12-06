@@ -198,7 +198,7 @@ describe("hash set views", () => {
     }
   });
 
-  it("zooms out in the Concept view when the first key's node appears beside the buckets", () => {
+  it("zooms out in the Picture view when the first key's node appears beside the buckets", () => {
     const cuts = [false, ...events.map((e) => e.kind === "alloc" || e.kind === "free")];
     const bounds = Array.from({ length: events.length + 1 }, (_, step) =>
       sceneBounds(conceptScene(events, step)),
@@ -209,7 +209,7 @@ describe("hash set views", () => {
     expect(width(node + 1)).toBeGreaterThan(width(node));
   });
 
-  it("moves a relinked key from its old bucket to its new one in the Concept view", () => {
+  it("moves a relinked key from its old bucket to its new one in the Picture view", () => {
     const at = (step: number, key: string) =>
       conceptScene(events, step).nodes?.find((n) => n.key === key)?.rect;
     // Node 6 holds 12: under old bucket 2 before its relink, under new bucket 1 after it.
