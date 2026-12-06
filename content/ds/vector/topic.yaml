@@ -1,6 +1,6 @@
 id: vector
 title: Vector
-summary: A growable array that keeps its elements in one contiguous heap block.
+summary: Keeps your elements side by side in one block of memory, so reaching any of them by index takes one step.
 category: data-structures
 cpp: { type: "std::vector<T>", header: "<vector>" }
 complexity:
@@ -27,3 +27,21 @@ sources:
   - title: "libstdc++ 16.2 source: stl_vector.h, _M_check_len"
     url: https://github.com/gcc-mirror/gcc/blob/releases/gcc-16.2.0/libstdc%2B%2B-v3/include/bits/stl_vector.h#L2192
 reviewed: 2026-12-05
+glance:
+  chips: ["Access by index **O(1)**", "Elements sit **side by side** in memory"]
+  for: "std::vector<int>"
+  speed:
+    label: Access, push_back
+    value: O(1)
+    unit: push_back amortized
+    text: Inserting or erasing in the middle is O(n), because every element after it moves.
+  memory:
+    label: Memory
+    value: 4 B
+    unit: per int
+    text: In one heap block, plus spare capacity, plus a 24 B header for the vector itself.
+  order:
+    label: Order
+    value: Yours
+    unit: as you add them
+    text: Elements stay in the order you put them, next to each other in memory.

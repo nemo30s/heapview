@@ -11,11 +11,12 @@ import { expect, test } from "@playwright/test";
  * Raise a number only with a reason in the pull request. Topic page HTML went from 14 to 18 KiB
  * on 5 December 2026 for the story, whose chapters and first picture are in the page so they read
  * without script: 15.9 KiB then. Topic page CSS went from 3 to 4 KiB on 6 December 2026 for the
- * player card, its toolbar, tabs and round controls: 3.4 KiB then.
+ * player card, its toolbar, tabs and round controls: 3.4 KiB then; and to 5 KiB the same day for
+ * the header chips and the "Good to know" cards: 4.7 KiB then.
  */
 const budget = {
   index: { html: 8, css: 3, js: 24, font: 198 },
-  topic: { html: 18, css: 4, js: 178, font: 214, wasm: 16 },
+  topic: { html: 18, css: 5, js: 178, font: 214, wasm: 16 },
 } as const satisfies Record<string, Partial<Record<Kind, number>>>;
 
 type Kind = "html" | "css" | "js" | "font" | "wasm";

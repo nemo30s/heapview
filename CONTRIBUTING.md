@@ -70,7 +70,10 @@ A topic is one folder, `content/<section>/<id>/`, where `<section>` is the URL s
 category (`ds`, `algo`, ...). It holds:
 
 - `topic.yaml`: metadata, validated at build time by `site/src/lib/topic.ts`. Unknown keys fail the
-  build, and complexity claims need a cppreference or standard source.
+  build, and complexity claims need a cppreference or standard source. `summary` is one plain
+  sentence on what the structure does for the reader. `glance` holds the header's two chips (the
+  headline complexity and one key property) and the speed, memory and order cards; mark text with
+  `**bold**` and backticks, and take every number from the complexity table or the model's sizes.
 - `index.md`: the story in its frontmatter, then exactly three `##` sections, in this order: _How it
   works_, _When to use it, and when not_, _Gotchas_. The other sections of the page are built from
   `topic.yaml` and `visual.ts`.

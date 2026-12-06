@@ -1,0 +1,16 @@
+---
+import { inlineSpans } from "../lib/inline";
+
+interface Props {
+  /** Content text with `**bold**` and `backticks` marks. */
+  text: string;
+}
+
+const { text } = Astro.props;
+---
+
+{
+  inlineSpans(text).map((s) =>
+    s.kind === "bold" ? <b>{s.text}</b> : s.kind === "code" ? <code>{s.text}</code> : s.text,
+  )
+}
