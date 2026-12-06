@@ -1,3 +1,5 @@
+import type { TraceEvent } from "@heapview/trace";
+
 /**
  * The step model behind every player. Step 0 is the state before the first event; step k (1 to
  * `count`) is the state right after event k - 1, so one step is one event (blueprint, rule 4).
@@ -30,6 +32,52 @@ export function createPlayer(
   interesting: readonly number[] = [],
 ): PlayerState {
   return { step: clampStep(step, count), count, playing: false, speed: 1, interesting };
+}
+
+/** A named moment on the timeline, such as a collision. */
+export interface Marker {
+  readonly step: number;
+  readonly name: string;
+}
+
+/** The markers of a run: each step that ends with an event `moment` names. */
+export function markers(
+  events: readonly TraceEvent[],
+  moment: (events: readonly TraceEvent[], i: number) => string | undefined,
+): Marker[] {
+  return events.flatMap((_, i) => {
+    const name = moment(events, i);
+    return name === undefined ? [] : [{ step: i + 1, name }];
+  });
+}
+
+/** Space kept between two labels on the timeline, in pixels. */
+const labelGap = 8;
+
+/**
+ * Which markers show their name under the timeline: each name once, on its first marker whose
+ * label, centred on it, clears the label before. The others stay quiet dots, so close moments
+ * never print over each other.
+ * @param at Where a step sits on the timeline, in pixels.
+ * @param width The width of a name's label, in pixels.
+ */
+export function labelled(
+  marks: readonly Marker[],
+  at: (step: number) => number,
+  width: (name: string) => number,
+): Set<number> {
+  const shown = new Set<string>();
+  const steps = new Set<number>();
+  let end = Number.NEGATIVE_INFINITY;
+  for (const m of marks) {
+    const x = at(m.step);
+    const half = width(m.name) / 2;
+    if (shown.has(m.name) || x - half < end) continue;
+    shown.add(m.name);
+    steps.add(m.step);
+    end = x + half + labelGap;
+  }
+  return steps;
 }
 
 /** `step` as a whole number in 0..count. */

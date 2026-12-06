@@ -81,6 +81,18 @@ onMount(async () => {
   >
     <label>Input <input class="mono" size="32" bind:value={input} /></label>
     <button type="submit" disabled={heapview === undefined}>Run</button>
+    <div class="presets" role="group" aria-label="Presets">
+      {#each visual.presets as p (p.input)}
+        <button
+          type="button"
+          aria-pressed={run?.input === p.input}
+          disabled={heapview === undefined}
+          onclick={() => {
+            input = p.input;
+            execute(0);
+          }}>{p.label}</button>
+      {/each}
+    </div>
     <fieldset>
       <legend class="visually-hidden">View</legend>
       {#each visual.views as v (v.id)}
@@ -111,7 +123,7 @@ onMount(async () => {
       initialStep={run.step}
       startCaption={v.startCaption(ranOn)}
       caption={v.caption}
-      interesting={v.interesting}
+      moment={v.moment}
       scene={(s) => v.scene(view, trace.events, s)}
       cost={costOf === undefined ? undefined : (s) => costOf(trace.events, s)}
       counters={countersOf === undefined ? undefined : (s) => countersOf(trace.events, s)}
@@ -142,6 +154,28 @@ onMount(async () => {
     flex-direction: column;
     gap: 0.25rem;
     font-size: 0.875rem;
+  }
+
+  .presets {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.375rem;
+  }
+
+  .presets button {
+    padding: 0.25rem 0.625rem;
+    border: 1px solid var(--line);
+    border-radius: var(--r-sm);
+    background: var(--surface);
+    color: var(--ink-2);
+    font: inherit;
+    cursor: pointer;
+  }
+
+  .presets [aria-pressed="true"] {
+    border-color: var(--ink-2);
+    background: var(--sunk);
+    color: var(--ink);
   }
 
   fieldset {

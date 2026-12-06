@@ -71,10 +71,21 @@ describe("vector captions", () => {
     ]);
   });
 
-  it("stops Next interesting at each allocation", () => {
-    expect(events.flatMap((e, i) => (visual.interesting(e) ? [i + 1] : []))).toEqual([
-      2, 5, 10, 17,
+  it("names the first allocation and each growth after it", () => {
+    const moments = events.flatMap((_, i) => {
+      const name = visual.moment(events, i);
+      return name === undefined ? [] : [[i + 1, name]];
+    });
+    expect(moments).toEqual([
+      [2, "allocate"],
+      [5, "grow"],
+      [10, "grow"],
+      [17, "grow"],
     ]);
+  });
+
+  it("opens on the first preset", () => {
+    expect(visual.presets[0]?.input).toBe(visual.defaultInput);
   });
 });
 

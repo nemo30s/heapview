@@ -747,7 +747,17 @@ export const visual: TopicVisual = {
   startCaption: (input) =>
     `Insert ${values(input).join(", ")} into std::unordered_set<int> s(5), made with a hint of 5 buckets.`,
   caption,
-  interesting: (event) => event.kind === "compare" || event.kind === "rehash",
+  presets: [
+    { label: "Collision and rehash", input: "42, 7, 19, 3, 12, 30" },
+    { label: "Everything in one bucket", input: "0, 5, 10, 15, 20" },
+    { label: "Grow twice", input: "1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12" },
+    { label: "A duplicate", input: "8, 3, 8" },
+  ],
+  // A comparison only happens when a key's bucket already holds keys: a collision.
+  moment: (events, i) => {
+    const kind = events[i]?.kind;
+    return kind === "compare" ? "collision" : kind === "rehash" ? "grow" : undefined;
+  },
   operations,
   scene: (view, events, step) =>
     view === "memory" ? memoryScene(events, step) : conceptScene(events, step),

@@ -123,10 +123,21 @@ describe("hash set captions", () => {
     ]);
   });
 
-  it("stops Next interesting at each comparison and at the rehash", () => {
-    expect(events.flatMap((e, i) => (visual.interesting(e) ? [i + 1] : []))).toEqual([
-      7, 17, 18, 23,
+  it("names each comparison a collision and the rehash a growth", () => {
+    const moments = events.flatMap((_, i) => {
+      const name = visual.moment(events, i);
+      return name === undefined ? [] : [[i + 1, name]];
+    });
+    expect(moments).toEqual([
+      [7, "collision"],
+      [17, "collision"],
+      [18, "collision"],
+      [23, "grow"],
     ]);
+  });
+
+  it("opens on the first preset", () => {
+    expect(visual.presets[0]?.input).toBe(visual.defaultInput);
   });
 });
 

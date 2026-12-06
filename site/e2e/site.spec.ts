@@ -88,3 +88,21 @@ test.describe("theme toggle", () => {
     expect(await scheme(page)).toBe("light");
   });
 });
+
+test("a preset runs its input and marks each growth on the timeline", async ({ page }) => {
+  await page.goto("ds/vector/");
+  const presets = page.getByRole("group", { name: "Presets" });
+  await expect(presets.getByRole("button", { name: "Grow from empty" })).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
+  const grow = presets.getByRole("button", { name: "Grow four times" });
+  await grow.click();
+  await expect(grow).toHaveAttribute("aria-pressed", "true");
+  await expect(page.getByRole("textbox", { name: "Input" })).toHaveValue(
+    "1, 2, 3, 4, 5, 6, 7, 8, 9",
+  );
+  // Nine pushes into an empty vector allocate once and grow four times: capacity 1, 2, 4, 8, 16.
+  await expect(page.getByRole("button", { name: /^Jump to step \d+: grow$/ })).toHaveCount(4);
+  await expect(page.getByRole("button", { name: /^Jump to step \d+: allocate$/ })).toHaveCount(1);
+});
