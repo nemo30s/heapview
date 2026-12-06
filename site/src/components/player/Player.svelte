@@ -558,10 +558,28 @@ function onkeydown(e: KeyboardEvent) {
       grid-template-columns: minmax(0, 1fr);
     }
 
+    /* The picture keeps at least 80% of its size, so its text stays legible, and scrolls sideways. */
     .stage {
+      place-items: start;
       min-height: 0;
+      padding-top: 14px;
+      overflow-x: auto;
       border-right: none;
       border-bottom: 1px solid var(--line);
+    }
+
+    /* The view tabs sit above the picture and stay put while it scrolls. */
+    .views {
+      position: sticky;
+      top: auto;
+      left: 0;
+      margin-bottom: 12px;
+    }
+
+    .stage :global(svg) {
+      width: max(100%, calc(var(--w) * 0.8px));
+      max-width: calc(var(--w) * 1px);
+      max-height: none;
     }
 
     .caption {

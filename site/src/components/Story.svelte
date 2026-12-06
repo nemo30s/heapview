@@ -254,12 +254,19 @@ const comment = (code: string) => {
       order: -1;
     }
 
+    /* The picture keeps at least 80% of its size, so its text stays legible, and scrolls inside a
+       box short enough to leave the chapter in view below it. */
     .stage {
+      place-items: start;
+      max-height: 34vh;
+      overflow: auto;
       padding: 8px;
     }
 
     .stage :global(svg) {
-      max-height: 32vh;
+      width: max(100%, calc(var(--w) * 0.8px));
+      max-width: calc(var(--w) * 1px);
+      max-height: none;
     }
 
     .caption {

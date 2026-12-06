@@ -1,6 +1,7 @@
 <script lang="ts">
 import {
   center,
+  focus,
   glide,
   ink,
   metrics,
@@ -34,6 +35,27 @@ const margin = 4;
 const goal = $derived(camera?.view ?? sceneBounds(scene));
 const size = $derived(camera?.frame ?? goal);
 
+let svg: SVGSVGElement;
+
+// On a phone the picture keeps a legible size and its box scrolls; each step brings the shapes it
+// touched to the middle of that box.
+$effect(() => {
+  const box = svg.parentElement;
+  const [f, area] = [focus(scene), goal];
+  if (f === undefined || box === null) return;
+  if (box.scrollWidth <= box.clientWidth && box.scrollHeight <= box.clientHeight) return;
+  const scale = svg.clientWidth / (area.width + 2 * margin);
+  const [at, from] = [svg.getBoundingClientRect(), box.getBoundingClientRect()];
+  const x = at.left - from.left + box.scrollLeft + (f.x + f.width / 2 - area.x + margin) * scale;
+  const y = at.top - from.top + box.scrollTop + (f.y + f.height / 2 - area.y + margin) * scale;
+  const smooth = !matchMedia("(prefers-reduced-motion: reduce)").matches;
+  box.scrollTo({
+    left: x - box.clientWidth / 2,
+    top: y - box.clientHeight / 2,
+    behavior: smooth ? "smooth" : "instant",
+  });
+});
+
 // What is on screen: the scene and view, or a point on the way to them while shapes travel.
 let shown = $state.raw(untrack(() => scene));
 let view = $state.raw(untrack(() => goal));
@@ -65,11 +87,13 @@ $effect(() => {
   here. Shapes are keyed, so an element that moves between steps keeps its box and travels.
 -->
 <svg
+  bind:this={svg}
   role="img"
   aria-labelledby="{id}-title"
   viewBox={viewBox([view], margin)}
   width={size.width + 2 * margin}
   height={size.height + 2 * margin}
+  style:--w={size.width + 2 * margin}
   style:background="radial-gradient(circle, {ink.grid} 1.1px, transparent 1.4px) 0 0 / 24px 24px"
 >
   <title id="{id}-title">{title}</title>
