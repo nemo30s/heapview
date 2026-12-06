@@ -44,6 +44,14 @@ describe("story", () => {
     expect(articles[0]?.querySelector("pre i")?.textContent).toBe("// a note");
   });
 
+  it("plays the first chapter from its start once the story is on screen", async () => {
+    await page.viewport(1280, 800);
+    const { caption } = await open();
+    const chapter = run.chapters[0];
+    await expect.poll(() => caption()).toBe(run.captions[chapter?.from ?? -1]);
+    await expect.poll(() => caption(), { timeout: 10_000 }).toBe(run.captions[chapter?.to ?? -1]);
+  });
+
   it("plays a chapter's steps when it is scrolled to the middle", async () => {
     await page.viewport(1280, 800);
     const { articles, caption, reach } = await open();

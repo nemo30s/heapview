@@ -38,6 +38,7 @@ let step = $state(untrack(() => chapters[0]?.to ?? 0));
 const scene = $derived(visual === undefined ? initial : visual.scene(view, events, step));
 const shot = $derived(camera.views[step]);
 const articles: HTMLElement[] = $state([]);
+let section = $state<HTMLElement>();
 
 /** Plays chapter `i` from its first step, or shows its last at once when motion is reduced. */
 function play(i: number) {
@@ -55,23 +56,47 @@ $effect(() => {
 });
 
 onMount(() => {
-  const load = visuals[`../../../content/${topic}/visual.ts`];
-  load?.().then((m) => {
-    visual = m.visual;
-  });
+  let started = false;
   // A chapter plays when it crosses a band just below the middle of the screen, which on a phone
   // is clear of the picture pinned above it.
-  const observer = new IntersectionObserver(
+  const chapter = new IntersectionObserver(
     (entries) => {
       for (const e of entries) {
         const i = articles.indexOf(e.target as HTMLElement);
-        if (e.isIntersecting && i !== active) play(i);
+        if (e.isIntersecting && i !== active) {
+          started = true;
+          play(i);
+        }
       }
     },
     { rootMargin: "-50% 0px -40% 0px" },
   );
-  for (const a of articles) observer.observe(a);
-  return () => observer.disconnect();
+  // The first chapter is already on screen when the page opens, above the band or in it, so it
+  // plays once the story itself comes into view.
+  const story = new IntersectionObserver(
+    (entries) => {
+      if (!entries.some((e) => e.isIntersecting)) return;
+      if (!started) play(0);
+      started = true;
+      story.disconnect();
+    },
+    // The section is screens tall, so it counts as in view once it reaches the top 80% of the screen.
+    { rootMargin: "0px 0px -20% 0px" },
+  );
+  // Observing starts once the visual has loaded, so a chapter plays with its pictures in step.
+  const load = visuals[`../../../content/${topic}/visual.ts`];
+  let gone = false;
+  load?.().then((m) => {
+    if (gone) return;
+    visual = m.visual;
+    if (section !== undefined) story.observe(section);
+    for (const a of articles) chapter.observe(a);
+  });
+  return () => {
+    gone = true;
+    chapter.disconnect();
+    story.disconnect();
+  };
 });
 
 // `code` spans in a chapter's text, and the comment after `//` in its line of code.
@@ -82,7 +107,7 @@ const comment = (code: string) => {
 };
 </script>
 
-<section class="story" aria-labelledby="{id}-heading">
+<section class="story" aria-labelledby="{id}-heading" bind:this={section}>
   <h2 id="{id}-heading" class="visually-hidden">The idea, step by step</h2>
   <div class="chapters">
     {#each chapters as chapter, i (i)}
