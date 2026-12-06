@@ -315,7 +315,16 @@ export const visual: TopicVisual = {
   ],
   startCaption: (input) => `Push ${values(input).join(", ")} onto an empty std::vector<int> v.`,
   caption,
-  interesting: (event) => event.kind === "alloc",
+  presets: [
+    { label: "Grow from empty", input: "3, 1, 4, 1, 5" },
+    { label: "Exactly full", input: "1, 2, 3, 4" },
+    { label: "Grow four times", input: "1, 2, 3, 4, 5, 6, 7, 8, 9" },
+  ],
+  // Every allocation after the first is the vector growing into a bigger block.
+  moment: (events, i) => {
+    if (events[i]?.kind !== "alloc") return undefined;
+    return events.slice(0, i).some((e) => e.kind === "alloc") ? "grow" : "allocate";
+  },
   operations,
   scene: (view, events, step) =>
     view === "memory" ? memoryScene(events, step) : conceptScene(events, step),

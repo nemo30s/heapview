@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { clampStep, createPlayer, type PlayerState, update } from "./player";
+import { clampStep, createPlayer, labelled, markers, type PlayerState, update } from "./player";
 
 const player = (step = 0): PlayerState => createPlayer(5, step, [2, 4]);
 
@@ -22,6 +22,30 @@ describe("step model", () => {
     expect(update(player(3), { type: "last" }).step).toBe(5);
     expect(update(player(1), { type: "seek", step: 4 }).step).toBe(4);
     expect(update(playing, { type: "seek", step: 4 }).playing).toBe(false);
+  });
+
+  it("marks the steps whose last event names a moment", () => {
+    const kinds = ["compare", "hash", "compare", "rehash"] as const;
+    const events = kinds.map((kind) => ({ kind, file: "f", line: 1, data: {} }));
+    const names: Record<string, string> = { compare: "collision", rehash: "grow" };
+    expect(markers(events, (es, i) => names[es[i]?.kind ?? ""])).toEqual([
+      { step: 1, name: "collision" },
+      { step: 3, name: "collision" },
+      { step: 4, name: "grow" },
+    ]);
+  });
+
+  it("labels each name once, on its first marker clear of the label before", () => {
+    const marks = [
+      { step: 2, name: "allocate" },
+      { step: 5, name: "grow" },
+      { step: 10, name: "grow" },
+      { step: 17, name: "grow" },
+    ];
+    const at = (step: number) => step * 10;
+    // "allocate" spans 0 to 40 px; "grow" at 50 px would start at 30, so it waits for step 10.
+    expect([...labelled(marks, at, (name) => name.length * 5)]).toEqual([2, 10]);
+    expect([...labelled(marks, at, () => 10)]).toEqual([2, 5]);
   });
 
   it("jumps to the next interesting step, or the end when there is none", () => {

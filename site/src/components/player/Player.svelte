@@ -8,6 +8,8 @@ import { formatData } from "../../lib/heapview";
 import {
   baseInterval,
   createPlayer,
+  labelled,
+  markers,
   type PlayerAction,
   type PlayerState,
   speeds,
@@ -25,8 +27,8 @@ interface Props {
   startCaption: string;
   /** The caption of the step that ends with `events[i]`. */
   caption: (events: readonly TraceEvent[], i: number) => string;
-  /** Whether "Next interesting" stops at the step that ends with this event. */
-  interesting: (event: TraceEvent) => boolean;
+  /** The name of the moment the step that ends with `events[i]` shows, if it is worth a marker. */
+  moment: (events: readonly TraceEvent[], i: number) => string | undefined;
   /** The picture after `step` events. */
   scene: (step: number) => Scene;
   /** The Cost view's table after `step` events; when given, it is shown instead of the picture. */
@@ -46,7 +48,7 @@ let {
   initialStep = 0,
   startCaption,
   caption,
-  interesting,
+  moment,
   scene,
   cost,
   counters,
@@ -57,12 +59,22 @@ let {
 
 // The player is created once per run from the props it starts with; the parent re-creates it,
 // keyed, for a new trace.
+const marks = untrack(() => markers(events, moment));
+let timelineWidth = $state(0);
+// A 12 px label averages under 7 px a character.
+const named = $derived(
+  labelled(
+    marks,
+    (step) => (player.count === 0 ? 0 : (step / player.count) * timelineWidth),
+    (name) => name.length * 7,
+  ),
+);
 let player: PlayerState = $state(
   untrack(() =>
     createPlayer(
       events.length,
       initialStep,
-      events.flatMap((e, i) => (interesting(e) ? [i + 1] : [])),
+      marks.map((m) => m.step),
     ),
   ),
 );
@@ -120,13 +132,7 @@ function onkeydown(e: KeyboardEvent) {
     {:else}
       <CostTable table={cost(player.step)} title={sceneTitle} />
     {/if}
-    <div class="bar" role="group" aria-label="Step controls">
-      <button type="button" onclick={() => act({ type: "first" })} disabled={player.step === 0}>First</button>
-      <button type="button" onclick={() => act({ type: "back" })} disabled={player.step === 0} aria-keyshortcuts="ArrowLeft">Back</button>
-      <button type="button" onclick={() => act({ type: "toggle" })} aria-keyshortcuts="Space">{player.playing ? "Pause" : "Play"}</button>
-      <button type="button" onclick={() => act({ type: "forward" })} disabled={player.step === player.count} aria-keyshortcuts="ArrowRight">Forward</button>
-      <button type="button" onclick={() => act({ type: "last" })} disabled={player.step === player.count}>Last</button>
-      <button type="button" onclick={() => act({ type: "interesting" })} disabled={player.step === player.count} aria-keyshortcuts="N">Next interesting</button>
+    <div class="timeline">
       <input
         type="range"
         min="0"
@@ -135,6 +141,28 @@ function onkeydown(e: KeyboardEvent) {
         aria-label="Step"
         oninput={(e) => act({ type: "seek", step: e.currentTarget.valueAsNumber })}
       />
+      <!-- Unlabelled marks are dots kept out of the tab order; N reaches them from the keyboard. -->
+      <div class="marks" bind:clientWidth={timelineWidth}>
+        {#each marks as m (m.step)}
+          <button
+            type="button"
+            class="mark"
+            style:left="{player.count === 0 ? 0 : (m.step / player.count) * 100}%"
+            tabindex={named.has(m.step) ? undefined : -1}
+            aria-label="Jump to step {m.step}: {m.name}"
+            aria-current={m.step === player.step ? "step" : undefined}
+            onclick={() => act({ type: "seek", step: m.step })}
+          >{named.has(m.step) ? m.name : ""}</button>
+        {/each}
+      </div>
+    </div>
+    <div class="bar" role="group" aria-label="Step controls">
+      <button type="button" onclick={() => act({ type: "first" })} disabled={player.step === 0}>First</button>
+      <button type="button" onclick={() => act({ type: "back" })} disabled={player.step === 0} aria-keyshortcuts="ArrowLeft">Back</button>
+      <button type="button" onclick={() => act({ type: "toggle" })} aria-keyshortcuts="Space">{player.playing ? "Pause" : "Play"}</button>
+      <button type="button" onclick={() => act({ type: "forward" })} disabled={player.step === player.count} aria-keyshortcuts="ArrowRight">Forward</button>
+      <button type="button" onclick={() => act({ type: "last" })} disabled={player.step === player.count}>Last</button>
+      <button type="button" onclick={() => act({ type: "interesting" })} disabled={player.step === player.count} aria-keyshortcuts="N">Next marker</button>
       <label>
         Speed
         <select value={player.speed} onchange={(e) => act({ type: "speed", speed: speeds.find((s) => String(s) === e.currentTarget.value) ?? 1 })}>
@@ -175,7 +203,7 @@ function onkeydown(e: KeyboardEvent) {
   </ol>
 </details>
 
-<p class="muted keys">Keys: ← and → step, Space plays and pauses, Home and End jump to the ends, N jumps to the next interesting step.</p>
+<p class="muted keys">Keys: ← and → step, Space plays and pauses, Home and End jump to the ends, N jumps to the next marker. Click a marker to jump to it.</p>
 
 <style>
   .player {
@@ -199,8 +227,49 @@ function onkeydown(e: KeyboardEvent) {
     margin-top: 0.75rem;
   }
 
-  .bar input[type="range"] {
-    flex: 1 1 8rem;
+  /* The marks sit under the slider's track, which is inset by half the thumb at each end. */
+  .timeline {
+    position: relative;
+    margin-top: 0.75rem;
+    padding-bottom: 1.6rem;
+  }
+
+  .timeline input {
+    width: 100%;
+    margin: 0;
+  }
+
+  .marks {
+    position: absolute;
+    inset: auto 8px 0;
+    height: 1.5rem;
+  }
+
+  .mark {
+    position: absolute;
+    transform: translateX(-50%);
+    padding: 0;
+    border: none;
+    background: none;
+    color: var(--ink-2);
+    font-size: 12px;
+    white-space: nowrap;
+    cursor: pointer;
+  }
+
+  .mark::before {
+    content: "";
+    display: block;
+    width: 6px;
+    height: 6px;
+    margin: 0 auto 2px;
+    border-radius: 50%;
+    background: currentColor;
+  }
+
+  .mark:hover,
+  .mark[aria-current="step"] {
+    color: var(--ink);
   }
 
   .caption {

@@ -38,6 +38,12 @@ export interface Operation {
   readonly last: number;
 }
 
+/** An input the player offers with one click, chosen to show one case, such as a collision. */
+export interface Preset {
+  readonly label: string;
+  readonly input: string;
+}
+
 /**
  * What a topic's visual.ts exports: how to run its example and how to draw and caption each step
  * of the trace. The page owns the player; the topic only maps events to pictures and words.
@@ -55,8 +61,13 @@ export interface TopicVisual {
   startCaption(input: string): string;
   /** The caption of the step that ends with `events[i]`. */
   caption(events: readonly TraceEvent[], i: number): string;
-  /** Whether "Next interesting" stops at the step that ends with this event. */
-  interesting(event: TraceEvent): boolean;
+  /** Presets for the input; the first is `defaultInput`. */
+  readonly presets: readonly Preset[];
+  /**
+   * The name of the moment the step that ends with `events[i]` shows, such as `collision` or
+   * `grow`, when it is one worth jumping to: the timeline marks it and "Next interesting" stops.
+   */
+  moment(events: readonly TraceEvent[], i: number): string | undefined;
   /** The calls of the run in order, which together cover every event. */
   operations(events: readonly TraceEvent[]): readonly Operation[];
   /** The picture after `step` events in `view`. */

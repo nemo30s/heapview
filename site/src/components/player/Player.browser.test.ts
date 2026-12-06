@@ -2,7 +2,7 @@ import type { TraceEvent } from "@heapview/trace";
 import { describe, expect, it, vi } from "vitest";
 import { userEvent } from "vitest/browser";
 import { render } from "vitest-browser-svelte";
-import { caption, isInteresting, scene } from "../../lib/linear-search";
+import { caption, moment, scene } from "../../lib/linear-search";
 import Player from "./Player.svelte";
 
 const file = "example.cpp";
@@ -27,7 +27,7 @@ async function open(initialStep = 0) {
       initialStep,
       startCaption: "Look for 8.",
       caption,
-      interesting: isInteresting,
+      moment,
       scene: (step: number) => scene([4, 8, 15], events, step),
       sceneTitle: "Linear search for 8",
       source: { file, text },
@@ -73,6 +73,19 @@ describe("player", () => {
     await expect.element(screen.getByRole("button", { name: "Play" })).toBeVisible();
   });
 
+  it("marks the named moments on the timeline and jumps to one when it is clicked", async () => {
+    const { screen, captionText, highlighted } = await open(0);
+    const found = screen.getByRole("button", { name: "Jump to step 2: found" });
+    await expect.element(found).toHaveTextContent("found");
+    await expect
+      .element(screen.getByRole("button", { name: "Jump to step 3: return" }))
+      .toBeVisible();
+    await found.click();
+    await expect.poll(captionText).toContain("Step 2 of 3.");
+    expect(highlighted()).toContain("compare();");
+    await expect.element(found).toHaveAttribute("aria-current", "step");
+  });
+
   it("shows the Cost view's table instead of the picture, and counters that tick", async () => {
     const compares = (step: number) =>
       events.slice(0, step).filter((e) => e.kind === "compare").length;
@@ -81,7 +94,7 @@ describe("player", () => {
         events,
         startCaption: "Look for 8.",
         caption,
-        interesting: isInteresting,
+        moment,
         scene: (step: number) => scene([4, 8, 15], events, step),
         cost: (step: number) => ({
           columns: ["comparisons"],

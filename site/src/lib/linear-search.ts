@@ -55,8 +55,10 @@ export function caption(events: readonly TraceEvent[], i: number): string {
 }
 
 /** Steps worth jumping to: the match and the return. */
-export function isInteresting(event: TraceEvent): boolean {
-  return event.kind === "return" || event.data["equal"] === true;
+export function moment(events: readonly TraceEvent[], i: number): string | undefined {
+  const e = events[i];
+  if (e?.kind === "return") return "return";
+  return e?.data["equal"] === true ? "found" : undefined;
 }
 
 /**

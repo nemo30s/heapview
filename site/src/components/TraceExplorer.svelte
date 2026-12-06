@@ -1,7 +1,7 @@
 <script lang="ts">
 import { onMount } from "svelte";
 import { type Heapview, loadHeapview, type RunResult } from "../lib/heapview";
-import { caption, isInteresting, parseValues, scene, startCaption } from "../lib/linear-search";
+import { caption, moment, parseValues, scene, startCaption } from "../lib/linear-search";
 import { readUrlState, stateHref, writeUrlState } from "../lib/url-state";
 import Player from "./player/Player.svelte";
 
@@ -76,7 +76,7 @@ onMount(async () => {
       initialStep={run.step}
       startCaption={startCaption(numbers, Number(run.target))}
       {caption}
-      interesting={isInteresting}
+      moment={moment}
       scene={(step) => scene(numbers, trace.events, step)}
       sceneTitle={`Linear search for ${run.target} in ${numbers.join(", ")}`}
       {source}

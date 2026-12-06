@@ -1,6 +1,6 @@
 import type { TraceEvent } from "@heapview/trace";
 import { describe, expect, it } from "vitest";
-import { caption, isInteresting, parseValues, scene, startCaption } from "./linear-search";
+import { caption, moment, parseValues, scene, startCaption } from "./linear-search";
 
 const file = "engine/wasm/examples/linear_search.cpp";
 const compare = (index: number, value: number, target: number): TraceEvent => ({
@@ -31,8 +31,13 @@ describe("linear search captions", () => {
     expect(caption(missing, 4)).toBe("Return -1: not found after 4 comparisons, one per value.");
   });
 
-  it("marks the match and the return as interesting", () => {
-    expect(found.map(isInteresting)).toEqual([false, false, true, true]);
+  it("names the match and the return as moments", () => {
+    expect(found.map((_, i) => moment(found, i))).toEqual([
+      undefined,
+      undefined,
+      "found",
+      "return",
+    ]);
   });
 });
 
