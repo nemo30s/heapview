@@ -74,9 +74,9 @@ category (`ds`, `algo`, ...). It holds:
   sentence on what the structure does for the reader. `glance` holds the header's two chips (the
   headline complexity and one key property) and the speed, memory and order cards; mark text with
   `**bold**` and backticks, and take every number from the complexity table or the model's sizes.
-- `index.md`: the story in its frontmatter, then exactly three `##` sections, in this order: _How it
-  works_, _When to use it, and when not_, _Gotchas_. The other sections of the page are built from
-  `topic.yaml` and `visual.ts`.
+- `index.md`: the story in its frontmatter, then exactly two `##` sections, in this order: _When to
+  use it, and when not_, _Watch out for_. The other sections of the page are built from `topic.yaml`
+  and `visual.ts`.
 
 The story is three to six chapters for a reader who has never met the topic. Each has a `title`, a
 `text` of at most 60 words (`backticks` mark code), an optional one-line `code` from the example

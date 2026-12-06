@@ -46,4 +46,4 @@ export {
   type Swatch,
   shadowCss,
 } from "./roles";
-export { labelBox, type Scene, sceneBounds } from "./scene";
+export { focus, labelBox, type Scene, sceneBounds } from "./scene";

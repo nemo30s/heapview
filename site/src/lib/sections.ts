@@ -1,8 +1,8 @@
 /**
- * The prose sections of `index.md`, in page order (blueprint, anatomy of a topic page, 4 to 6).
- * The other six sections are built from `topic.yaml`.
+ * The prose sections of `index.md`, in page order (blueprint, anatomy of a topic page, 5 and 6).
+ * The story is in its frontmatter; the other sections are built from `topic.yaml` and `visual.ts`.
  */
-export const proseSections = ["How it works", "When to use it, and when not", "Gotchas"] as const;
+export const proseSections = ["When to use it, and when not", "Watch out for"] as const;
 
 interface Heading {
   depth: number;

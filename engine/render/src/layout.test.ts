@@ -5,7 +5,7 @@ import { edgePoint, inset, metrics, textWidth, union, viewBox } from "./geometry
 import { node, nullLabel } from "./node";
 import { pointer, pointerPath } from "./pointer";
 import { region } from "./region";
-import { labelBox, sceneBounds } from "./scene";
+import { focus, labelBox, sceneBounds } from "./scene";
 
 const square = { x: 100, y: 100, width: 40, height: 20 };
 
@@ -238,6 +238,23 @@ describe("region", () => {
     const r = region("sorted", "sorted", [square], { variant: "shade" });
     expect(r.rect).toEqual(inset(square, -metrics.shadePadding));
     expect(r.label.at.y).toBeGreaterThan(r.rect.y + r.rect.height);
+  });
+});
+
+describe("focus", () => {
+  it("boxes the cells and nodes a step touched or changed", () => {
+    const row = cellRow([
+      { key: "a", value: "1" },
+      { key: "b", value: "2", role: "active" },
+    ]);
+    const n = node("n", [{ name: "", value: "7" }], { x: 200, y: 80, role: "changed" });
+    expect(focus({ rows: [row], nodes: [n] })).toEqual(
+      union([row.cells[1]?.rect ?? n.rect, n.rect]),
+    );
+  });
+
+  it("is empty when the step touched nothing", () => {
+    expect(focus({ rows: [cellRow([{ key: "a", value: "1" }])] })).toBeUndefined();
   });
 });
 

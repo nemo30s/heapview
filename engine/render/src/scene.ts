@@ -45,3 +45,15 @@ export function sceneBounds(scene: Scene): Rect {
   ];
   return rects.length === 0 ? point({ x: 0, y: 0 }) : union(rects);
 }
+
+/**
+ * What a step is about: the box around every cell and node it touched or changed, or none. A
+ * picture too wide for a phone keeps this part in view.
+ */
+export function focus(scene: Scene): Rect | undefined {
+  const shapes = [...(scene.rows ?? []).flatMap((r) => r.cells), ...(scene.nodes ?? [])];
+  const rects = shapes
+    .filter((s) => s.role === "active" || s.role === "changed")
+    .map((s) => s.rect);
+  return rects.length === 0 ? undefined : union(rects);
+}
