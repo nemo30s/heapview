@@ -11,6 +11,13 @@ const valid = {
   properties: { ordered: false, pointer_stable: false, contiguous: true },
   sources: [{ title: "cppreference", url: "https://en.cppreference.com/w/cpp/container/vector" }],
   reviewed: "2026-12-05",
+  glance: {
+    chips: ["Access **O(1)**", "Elements are **contiguous**"],
+    for: "std::vector<int>",
+    speed: { label: "Access", value: "O(1)", unit: "by index", text: "Some words." },
+    memory: { label: "Memory", value: "4 B", unit: "per int", text: "Some words." },
+    order: { label: "Order", value: "Yours", unit: "as inserted", text: "Some words." },
+  },
 };
 
 describe("topicSchema", () => {
@@ -18,6 +25,12 @@ describe("topicSchema", () => {
     const topic = topicSchema.parse(valid);
     expect(topic.problems).toEqual([]);
     expect(topic.reviewed.toISOString().slice(0, 10)).toBe("2026-12-05");
+  });
+
+  it("takes exactly two chips, the headline complexity and one key property", () => {
+    const chips = (list: string[]) => ({ ...valid, glance: { ...valid.glance, chips: list } });
+    expect(topicSchema.safeParse(chips(["a"])).success).toBe(false);
+    expect(topicSchema.safeParse(chips(["a", "b", "c"])).success).toBe(false);
   });
 
   it("rejects unknown keys", () => {

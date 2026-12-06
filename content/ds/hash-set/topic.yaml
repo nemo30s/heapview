@@ -1,6 +1,6 @@
 id: hash-set
 title: Hash set
-summary: An unordered set of unique keys, found by hashing each key to a bucket.
+summary: Finds any key in about one step, by working out which bucket it belongs in instead of searching for it.
 category: data-structures
 cpp: { type: "std::unordered_set<Key>", header: "<unordered_set>" }
 complexity:
@@ -32,3 +32,21 @@ sources:
   - title: "libstdc++ 16.2 source: hashtable-aux.cc, __prime_list"
     url: https://github.com/gcc-mirror/gcc/blob/releases/gcc-16.2.0/libstdc%2B%2B-v3/src/shared/hashtable-aux.cc#L28
 reviewed: 2026-12-05
+glance:
+  chips: ["Lookup **O(1)** on average", "Keys come out in **no fixed order**"]
+  for: "std::unordered_set<int>"
+  speed:
+    label: Find, insert, erase
+    value: O(1)
+    unit: on average
+    text: O(n) in the worst case, when every key lands in the same bucket.
+  memory:
+    label: Memory
+    value: 16 B
+    unit: per key
+    text: Plus 8 B per bucket and 56 B for the set object itself.
+  order:
+    label: Order
+    value: None
+    unit: you can rely on
+    text: Need sorted keys? `std::set` keeps them in order.

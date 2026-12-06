@@ -1,5 +1,6 @@
 ---
 import { render } from "astro:content";
+import Inline from "../../components/Inline.astro";
 import TopicPlayer from "../../components/player/TopicPlayer.svelte";
 import Story from "../../components/Story.svelte";
 import Base from "../../layouts/Base.astro";
@@ -28,6 +29,8 @@ const base = import.meta.env.BASE_URL;
 const folder = `content/${entry.id}`;
 const reviewed = topic.reviewed.toISOString().slice(0, 10);
 const yesNo = (value: boolean) => (value ? "yes" : "no");
+const { glance } = topic;
+const facts = [glance.speed, glance.memory, glance.order];
 
 // A topic with a visual.ts gets the interactive block; its source file is read at build time.
 const visuals = import.meta.glob<{ visual: { source: string } }>(
@@ -55,57 +58,22 @@ const story = loadVisual && storyRun(entry.id, prose.data.story);
     </ol>
   </nav>
 
-  <header>
+  <header class="hero">
     <h1>{topic.title}</h1>
-    <p><code data-pagefind-meta="cpp" data-pagefind-weight="10">{topic.cpp.type}</code> in <code>{topic.cpp.header}</code></p>
-    <p>{topic.summary}</p>
+    <p class="lede">{topic.summary}</p>
+    <ul class="chips">
+      <li class="mono" data-pagefind-meta="cpp" data-pagefind-weight="10">{topic.cpp.type}</li>
+      <li class="mono">#include {topic.cpp.header}</li>
+      {glance.chips.map((chip) => <li><Inline text={chip} /></li>)}
+    </ul>
   </header>
 
   {story && <Story client:load topic={entry.id} {...story} />}
 
-  <section aria-labelledby="at-a-glance">
-    <h2 id="at-a-glance">At a glance</h2>
-    <table>
-      <thead>
-        <tr><th scope="col">Operation</th><th scope="col">Average</th><th scope="col">Worst</th></tr>
-      </thead>
-      <tbody>
-        {
-          Object.entries(topic.complexity).map(([operation, cost]) => (
-            <tr>
-              <td class="mono">{operation}</td>
-              <td class="mono">{cost.avg}</td>
-              <td class="mono">{cost.worst}</td>
-            </tr>
-          ))
-        }
-      </tbody>
-    </table>
-    <table>
-      <tbody>
-        <tr>
-          <th scope="row">Memory per element</th>
-          <td>
-            {
-              topic.memory === undefined ? (
-                <span class="muted">Not measured yet</span>
-              ) : (
-                <>
-                  {topic.memory.per_element} <span class="muted">({topic.memory.measured_on})</span>
-                </>
-              )
-            }
-          </td>
-        </tr>
-        <tr><th scope="row">Sorted iteration</th><td>{yesNo(topic.properties.ordered)}</td></tr>
-        <tr><th scope="row">Pointer stable</th><td>{yesNo(topic.properties.pointer_stable)}</td></tr>
-        <tr><th scope="row">Contiguous</th><td>{yesNo(topic.properties.contiguous)}</td></tr>
-      </tbody>
-    </table>
-  </section>
-
-  <section aria-labelledby="interactive" data-pagefind-ignore>
-    <h2 id="interactive">Interactive</h2>
+  <section class="block" aria-labelledby="explore" data-pagefind-ignore>
+    <p class="eyebrow">Explore</p>
+    <h2 id="explore">Try it yourself</h2>
+    <p class="sub">Step through every event the C++ makes. Change the input and see what changes.</p>
     {
       sourceText === undefined ? (
         <p class="muted">This topic has no visual yet.</p>
@@ -121,6 +89,65 @@ const story = loadVisual && storyRun(entry.id, prose.data.story);
         </>
       )
     }
+  </section>
+
+  <section class="block" aria-labelledby="good-to-know">
+    <p class="eyebrow">Good to know</p>
+    <h2 id="good-to-know">Speed, memory and order</h2>
+    <p class="sub">
+      {topic.memory === undefined ? "For" : `Measured on ${topic.memory.measured_on}, for`} <code>{glance.for}</code>.
+    </p>
+    <div class="facts">
+      {
+        facts.map((f) => (
+          <div class="fact">
+            <h3>{f.label}</h3>
+            <p class="value">{f.value} <small>{f.unit}</small></p>
+            <p><Inline text={f.text} /></p>
+          </div>
+        ))
+      }
+    </div>
+    <details>
+      <summary>Every operation and property</summary>
+      <table>
+        <thead>
+          <tr><th scope="col">Operation</th><th scope="col">Average</th><th scope="col">Worst</th></tr>
+        </thead>
+        <tbody>
+          {
+            Object.entries(topic.complexity).map(([operation, cost]) => (
+              <tr>
+                <td class="mono">{operation}</td>
+                <td class="mono">{cost.avg}</td>
+                <td class="mono">{cost.worst}</td>
+              </tr>
+            ))
+          }
+        </tbody>
+      </table>
+      <table>
+        <tbody>
+          <tr>
+            <th scope="row">Memory per element</th>
+            <td>
+              {
+                topic.memory === undefined ? (
+                  <span class="muted">Not measured yet</span>
+                ) : (
+                  <>
+                    {topic.memory.per_element} <span class="muted">({topic.memory.measured_on})</span>
+                  </>
+                )
+              }
+            </td>
+          </tr>
+          <tr><th scope="row">Sorted iteration</th><td>{yesNo(topic.properties.ordered)}</td></tr>
+          <tr><th scope="row">Pointer stable</th><td>{yesNo(topic.properties.pointer_stable)}</td></tr>
+          <tr><th scope="row">Contiguous</th><td>{yesNo(topic.properties.contiguous)}</td></tr>
+        </tbody>
+      </table>
+    </details>
   </section>
 
   <Content />
@@ -161,3 +188,114 @@ const story = loadVisual && storyRun(entry.id, prose.data.story);
     </ul>
   </footer>
 </Base>
+
+<style>
+  .hero {
+    padding: 8px 0 12px;
+  }
+
+  .lede {
+    max-width: 640px;
+    margin: 0 0 18px;
+    color: var(--ink-2);
+    font-size: 19px;
+  }
+
+  .chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .chips li {
+    display: inline-flex;
+    align-items: center;
+    height: 30px;
+    padding: 0 12px;
+    border: 1px solid var(--line);
+    border-radius: 999px;
+    background: var(--surface);
+    color: var(--ink-2);
+    font-size: 13.5px;
+  }
+
+  .chips :global(b) {
+    margin: 0 0.3em;
+    color: var(--ink);
+    font-weight: 500;
+  }
+
+  .block {
+    padding: 48px 0 16px;
+  }
+
+  .eyebrow {
+    margin: 0 0 6px;
+    color: var(--ink-2);
+    font-size: 13px;
+    font-weight: 500;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+  }
+
+  .block h2 {
+    margin: 0 0 8px;
+  }
+
+  .sub {
+    max-width: 640px;
+    margin: 0 0 24px;
+    color: var(--ink-2);
+  }
+
+  .facts {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 16px;
+    margin-bottom: 20px;
+  }
+
+  .fact {
+    padding: 22px 24px;
+    border: 1px solid var(--line);
+    border-radius: var(--r);
+    background: var(--surface);
+  }
+
+  .fact h3 {
+    margin: 0 0 6px;
+    color: var(--ink-2);
+    font-family: inherit;
+    font-size: 14px;
+    font-weight: 400;
+  }
+
+  .fact .value {
+    margin: 0;
+    font-size: 26px;
+    font-weight: 600;
+    letter-spacing: -0.02em;
+  }
+
+  .fact small {
+    color: var(--ink-2);
+    font-size: 15px;
+    font-weight: 400;
+    letter-spacing: 0;
+  }
+
+  .fact p {
+    margin: 8px 0 0;
+    color: var(--ink-2);
+    font-size: 15px;
+  }
+
+  @media (width < 760px) {
+    .facts {
+      grid-template-columns: minmax(0, 1fr);
+    }
+  }
+</style>
