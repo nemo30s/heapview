@@ -177,6 +177,7 @@ private:
         trace::emit(trace::kind::call, {{"function", "unordered_set"},
                                         {"header_bytes", wide(unordered_set_header_bytes)},
                                         {"node_bytes", wide(unordered_set_node_bytes<Key>)},
+                                        {"key_bytes", wide(reference_size<Key>)},
                                         {"pointer_bytes", wide(pointer_bytes)}});
     }
 

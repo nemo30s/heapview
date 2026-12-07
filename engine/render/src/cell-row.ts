@@ -1,5 +1,6 @@
 import { type Label, metrics, type Rect, textWidth } from "./geometry";
 import type { Role } from "./roles";
+import type { Tip } from "./tip";
 
 /** `value` holds an element, `spare` is capacity not yet in use, `padding` is unused bytes. */
 export type CellKind = "value" | "spare" | "padding";
@@ -10,6 +11,8 @@ export interface CellSpec {
   readonly value?: string;
   readonly role?: Role;
   readonly kind?: CellKind;
+  /** What the cell says when pointed at or focused. */
+  readonly tip?: Tip;
 }
 
 export interface CellBox {
@@ -19,6 +22,7 @@ export interface CellBox {
   readonly rect: Rect;
   readonly value?: Label;
   readonly index?: Label;
+  readonly tip?: Tip;
 }
 
 export interface CellRowLayout {
@@ -62,7 +66,13 @@ export function cellRow(cells: readonly CellSpec[], options: CellRowOptions = {}
     const kind = spec.kind ?? "value";
     const rect = { x: x + i * width, y: top, width, height: metrics.cell };
     const cx = rect.x + width / 2;
-    const box: CellBox = { key: spec.key, kind, role: spec.role ?? "neutral", rect };
+    const box: CellBox = {
+      key: spec.key,
+      kind,
+      role: spec.role ?? "neutral",
+      rect,
+      ...(spec.tip === undefined ? {} : { tip: spec.tip }),
+    };
     const value: Label | undefined =
       spec.value === undefined
         ? undefined

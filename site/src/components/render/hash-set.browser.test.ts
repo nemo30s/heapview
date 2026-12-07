@@ -38,7 +38,7 @@ describe.each(themes)("the hash set in the $name theme", ({ name, background }) 
       props: { scene: visual.scene(view, events, step), title },
     });
     await expect
-      .element(screen.getByRole("img", { name: title }))
+      .element(screen.getByLabelText(title, { exact: true }))
       .toMatchScreenshot(`hash-set-${view}-${step}-${name}`);
   });
 });

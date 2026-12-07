@@ -12,6 +12,9 @@ import {
   type Scene,
   sceneBounds,
   shadowCss,
+  type Tip,
+  tipLayout,
+  tipText,
   tween,
   viewBox,
 } from "@heapview/render";
@@ -36,6 +39,36 @@ const goal = $derived(camera?.view ?? sceneBounds(scene));
 const size = $derived(camera?.frame ?? goal);
 
 let svg: SVGSVGElement;
+
+// The shape pointed at or focused, by key; its tip is laid out where the step puts the shape.
+let pointed = $state<string>();
+const shapes = $derived([...(scene.rows ?? []).flatMap((r) => r.cells), ...(scene.nodes ?? [])]);
+const tipped = $derived(shapes.some((s) => s.tip !== undefined));
+const card = $derived.by(() => {
+  const shape = shapes.find((s) => s.key === pointed);
+  return shape?.tip === undefined ? undefined : tipLayout(shape.tip, shape.rect, goal);
+});
+
+/** What a shape with a tip needs to show it on hover and on keyboard focus. */
+function tipProps(key: string, tip: Tip | undefined) {
+  if (tip === undefined) return {};
+  const show = () => (pointed = key);
+  const hide = () => (pointed = pointed === key ? undefined : pointed);
+  return {
+    tabindex: 0,
+    role: "img",
+    "aria-label": tipText(tip),
+    class: "tipped",
+    onpointerenter: show,
+    onpointerleave: hide,
+    onfocus: show,
+    onblur: hide,
+    // A tip can be dismissed without moving the pointer or the focus (WCAG 1.4.13).
+    onkeydown: (e: KeyboardEvent) => {
+      if (e.key === "Escape") pointed = undefined;
+    },
+  };
+}
 
 // On a phone the picture keeps a legible size and its box scrolls; each step brings the shapes it
 // touched to the middle of that box.
@@ -86,9 +119,13 @@ $effect(() => {
   Draws a scene the layout functions in @heapview/render already placed; nothing is positioned
   here. Shapes are keyed, so an element that moves between steps keeps its box and travels.
 -->
+<!--
+  A picture whose shapes have tips is a group of named shapes a reader can focus; children of an
+  img role would be hidden from assistive technology.
+-->
 <svg
   bind:this={svg}
-  role="img"
+  role={tipped ? "group" : "img"}
   aria-labelledby="{id}-title"
   viewBox={viewBox([view], margin)}
   width={size.width + 2 * margin}
@@ -119,7 +156,7 @@ $effect(() => {
   {#each shown.rows ?? [] as row, i (i)}
     {#each row.cells as cell (cell.key)}
       {@const css = roleCss(cell.role)}
-      <g transform="translate({cell.rect.x} {cell.rect.y})">
+      <g transform="translate({cell.rect.x} {cell.rect.y})" {...tipProps(cell.key, cell.tip)}>
         <rect
           width={cell.rect.width}
           height={cell.rect.height}
@@ -136,7 +173,7 @@ $effect(() => {
 
   {#each shown.nodes ?? [] as n (n.key)}
     {@const css = roleCss(n.role)}
-    <g transform="translate({n.rect.x} {n.rect.y})">
+    <g transform="translate({n.rect.x} {n.rect.y})" {...tipProps(n.key, n.tip)}>
       <rect
         x={metrics.shadowOffset}
         y={metrics.shadowOffset}
@@ -192,9 +229,54 @@ $effect(() => {
   {#each shown.notes ?? [] as note, i (i)}
     <Text label={note} />
   {/each}
+
+  {#if card !== undefined}
+    <g class="tip" aria-hidden="true">
+      <rect
+        x={card.rect.x}
+        y={card.rect.y}
+        width={card.rect.width}
+        height={card.rect.height}
+        rx={metrics.radius}
+        style:fill={ink.paper}
+        style:stroke={ink.muted}
+      />
+      <Text label={card.title} fill={ink.text} />
+      {#if card.detail}<Text label={card.detail} />{/if}
+      {#each card.segments as s, i (i)}
+        <rect
+          x={s.rect.x}
+          y={s.rect.y}
+          width={s.rect.width}
+          height={s.rect.height}
+          style:fill={s.kind === "padding" ? `url(#${id}-hatch)` : ink.paper}
+          style:stroke={ink.text}
+        />
+        {#each s.ticks as x (x)}
+          <line x1={x} x2={x} y1={s.rect.y + s.rect.height / 2} y2={s.rect.y + s.rect.height} style:stroke={ink.muted} />
+        {/each}
+      {/each}
+      {#if card.legend}<Text label={card.legend} />{/if}
+    </g>
+  {/if}
 </svg>
 
 <style>
+  .tipped {
+    cursor: help;
+    outline: none;
+  }
+
+  /* Focus is drawn around the shape's own box, inside the picture. */
+  .tipped:focus-visible > rect:last-of-type {
+    outline: 2px solid var(--ink);
+    outline-offset: 2px;
+  }
+
+  .tip {
+    pointer-events: none;
+  }
+
   svg {
     display: block;
     max-width: 100%;

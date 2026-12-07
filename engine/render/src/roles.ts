@@ -81,7 +81,7 @@ export function shadowCss(role: Role): string {
 
 /**
  * Greys for everything that is not a state: names, indices, region outlines and invariant
- * shading. They match --ink, --ink-2, --sunk and --line in site/src/styles/global.css.
+ * shading. They match --ink, --ink-2, --sunk, --line and --surface in site/src/styles/global.css.
  */
 export const ink = {
   text: "light-dark(#1e1b16, #efe8da)",
@@ -89,4 +89,6 @@ export const ink = {
   shade: "light-dark(#ede6d8, #241f19)",
   /** The dot grid behind every picture. */
   grid: "light-dark(#e2d9c8, #2e2820)",
+  /** The card a tip is printed on: the page's surface colour. */
+  paper: "light-dark(#fbf8f1, #1d1914)",
 } as const;
