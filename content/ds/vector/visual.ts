@@ -9,6 +9,7 @@ import {
   type Role,
   region,
   type Scene,
+  type Tip,
 } from "@heapview/render";
 import type { TraceEvent } from "@heapview/trace";
 import type { Operation, TopicVisual } from "../../types";
@@ -128,7 +129,16 @@ const slotOf = (block: number) => (block - 1) % 2;
 const labelAt = (slots: Slots, block: number) =>
   slots.facing === true && slotOf(block) === 1 ? "bottom" : "top";
 
-function rows(state: VectorState, last: TraceEvent | undefined, slots: Slots) {
+/** An element: its value, in the bytes the model sized for the reference platform. */
+export function elementTip(index: number, value: number, bytes: number): Tip {
+  return {
+    title: `Element ${index}: ${value}`,
+    detail: `${bytes} bytes, next to its neighbours in the block`,
+    bytes: [{ kind: "value", bytes, label: "int" }],
+  };
+}
+
+function rows(state: VectorState, last: TraceEvent | undefined, slots: Slots, element: number) {
   const r = roles(last);
   return state.blocks.map((b) => {
     const top = slots.origin.y + slotOf(b.id) * (frameHeight + slots.gap);
@@ -138,7 +148,7 @@ function rows(state: VectorState, last: TraceEvent | undefined, slots: Slots) {
         const role = r.cells.get(cellKey(b.id, i)) ?? (r.block === b.id ? "active" : "neutral");
         return v === undefined
           ? { key: cellKey(b.id, i), kind: "spare" as const, role }
-          : { key: cellKey(b.id, i), value: String(v), role };
+          : { key: cellKey(b.id, i), value: String(v), role, tip: elementTip(i, v, element) };
       }),
       {
         x: slots.origin.x + metrics.regionPadding,
@@ -178,7 +188,7 @@ function blockFrame(
 export function conceptScene(events: readonly TraceEvent[], step: number): Scene {
   const state = replay(events, step);
   const slots = { origin: { x: 0, y: 0 }, gap: 24 };
-  const placed = rows(state, events[step - 1], slots);
+  const placed = rows(state, events[step - 1], slots, sizes(events).element);
   const empty = {
     x: metrics.regionPadding,
     y: metrics.regionLabelHeight + metrics.regionPadding,
@@ -241,7 +251,7 @@ export function memoryScene(events: readonly TraceEvent[], step: number): Scene 
     facing: true,
   };
   const room = extent(events, slots);
-  const placed = rows(state, last, slots);
+  const placed = rows(state, last, slots, sizes(events).element);
   const frames = placed.map(({ block, row }) =>
     blockFrame(
       `block${block.id}`,

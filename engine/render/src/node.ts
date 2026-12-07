@@ -1,5 +1,6 @@
 import { type Label, metrics, type Rect, textWidth } from "./geometry";
 import type { Role } from "./roles";
+import type { Tip } from "./tip";
 
 /** A field's content: a value, or a pointer to the shape keyed `to`, or null. */
 export type FieldValue = string | { readonly to: string | null };
@@ -25,6 +26,8 @@ export interface NodeLayout {
   readonly role: Role;
   readonly rect: Rect;
   readonly fields: readonly FieldBox[];
+  /** What the node says when pointed at or focused. */
+  readonly tip?: Tip;
 }
 
 /** Null is drawn as ⌀ inside the pointer field (blueprint, visual vocabulary). */
@@ -38,9 +41,14 @@ export const nullLabel = "⌀";
 export function node(
   key: string,
   fields: readonly FieldSpec[],
-  options: { readonly x?: number; readonly y?: number; readonly role?: Role } = {},
+  options: {
+    readonly x?: number;
+    readonly y?: number;
+    readonly role?: Role;
+    readonly tip?: Tip;
+  } = {},
 ): NodeLayout {
-  const { x = 0, y = 0, role = "neutral" } = options;
+  const { x = 0, y = 0, role = "neutral", tip } = options;
   const pad = metrics.textPadding;
   const text = (v: FieldValue) => (typeof v === "string" ? v : v.to === null ? nullLabel : "");
   const nameWidth = Math.ceil(Math.max(0, ...fields.map((f) => textWidth(f.name, "small"))));
@@ -76,5 +84,5 @@ export function node(
     width: slotX - x + slotWidth + pad,
     height: 2 * pad + fields.length * metrics.cell,
   };
-  return { key, role, rect, fields: boxes };
+  return { key, role, rect, fields: boxes, ...(tip === undefined ? {} : { tip }) };
 }

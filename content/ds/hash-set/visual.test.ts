@@ -1,15 +1,17 @@
 import { readFileSync } from "node:fs";
-import { camera, sceneBounds } from "@heapview/render";
+import { camera, sceneBounds, type Tip } from "@heapview/render";
 import type { Trace, TraceEvent } from "@heapview/trace";
 import { validate } from "@heapview/trace/validate";
 import { describe, expect, it } from "vitest";
 import {
+  bucketTip,
   caption,
   conceptScene,
   cost,
   counters,
   type HashSetState,
   memoryScene,
+  nodeTip,
   replay,
   sizes,
   visual,
@@ -34,7 +36,7 @@ function list(state: HashSetState): number[] {
 
 describe("hash set replay", () => {
   it("reads the model's sizes from the trace", () => {
-    expect(sizes(events)).toEqual({ header: 56, node: 16, pointer: 8 });
+    expect(sizes(events)).toEqual({ header: 56, node: 16, key: 4, pointer: 8 });
   });
 
   it("ends in the order std::unordered_set iterates, buckets pointing before their first key", () => {
@@ -293,5 +295,37 @@ describe("hash set operations", () => {
     const last = ops.at(-1);
     expect(rehash).toBeGreaterThanOrEqual(last?.first ?? Number.POSITIVE_INFINITY);
     expect(last?.last).toBe(events.length);
+  });
+});
+
+describe("hash set tips", () => {
+  const bytes = sizes(events);
+  const total = (tip: Tip | undefined) => tip?.bytes?.reduce((sum, b) => sum + b.bytes, 0);
+
+  it.each([
+    ["Picture", conceptScene],
+    ["Memory", memoryScene],
+  ])(
+    "gives every node and bucket in the %s view a strip as long as the model's size",
+    (_, draw) => {
+      for (let step = 0; step <= events.length; step++) {
+        const scene = draw(events, step);
+        for (const n of scene.nodes?.filter((n) => /^n\d+$/.test(n.key)) ?? []) {
+          expect(total(n.tip)).toBe(bytes.node);
+        }
+        for (const c of scene.rows?.flatMap((r) => r.cells) ?? []) {
+          expect(total(c.tip)).toBe(bytes.pointer);
+        }
+      }
+    },
+  );
+
+  it("splits a node into its next pointer, its key and the padding after it", () => {
+    expect(nodeTip(42, bytes).bytes).toEqual([
+      { kind: "pointer", bytes: 8, label: "next" },
+      { kind: "value", bytes: 4, label: "key" },
+      { kind: "padding", bytes: 4, label: "padding" },
+    ]);
+    expect(bucketTip(2, true, bytes).detail).toBe("Empty: a null pointer");
   });
 });

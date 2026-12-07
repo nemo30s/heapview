@@ -12,6 +12,7 @@ import {
   type Role,
   region,
   type Scene,
+  type Tip,
 } from "@heapview/render";
 import type { TraceEvent } from "@heapview/trace";
 import type { CostTable, Counter, Operation, TopicVisual } from "../../types";
@@ -237,19 +238,46 @@ function unlinked(state: HashSetState): number[] {
 }
 
 /** Sizes the model computed for the reference platform, from the trace's `call` event. */
-export function sizes(events: readonly TraceEvent[]): {
-  header: number;
-  node: number;
-  pointer: number;
-} {
+export function sizes(events: readonly TraceEvent[]): Sizes {
   const call = events.find((e) => e.kind === "call");
   return call === undefined
-    ? { header: 0, node: 0, pointer: 0 }
+    ? { header: 0, node: 0, key: 0, pointer: 0 }
     : {
         header: int(call, "header_bytes"),
         node: int(call, "node_bytes"),
+        key: int(call, "key_bytes"),
         pointer: int(call, "pointer_bytes"),
       };
+}
+
+interface Sizes {
+  readonly header: number;
+  readonly node: number;
+  readonly key: number;
+  readonly pointer: number;
+}
+
+/** A bucket: one pointer, null while the bucket is empty. */
+export function bucketTip(bucket: number, empty: boolean, bytes: Sizes): Tip {
+  return {
+    title: `Bucket ${bucket}`,
+    detail: empty ? "Empty: a null pointer" : "A pointer into the list of keys",
+    bytes: [{ kind: "pointer", bytes: bytes.pointer, label: "pointer" }],
+  };
+}
+
+/** A key's node: the next pointer, then the key, then padding up to the pointer's alignment. */
+export function nodeTip(key: number, bytes: Sizes): Tip {
+  const padding = bytes.node - bytes.pointer - bytes.key;
+  return {
+    title: `Node holding ${key}`,
+    detail: `${bytes.node} bytes on the heap`,
+    bytes: [
+      { kind: "pointer", bytes: bytes.pointer, label: "next" },
+      { kind: "value", bytes: bytes.key, label: "key" },
+      ...(padding > 0 ? [{ kind: "padding" as const, bytes: padding, label: "padding" }] : []),
+    ],
+  };
 }
 
 /** What the step's event touched (active) and wrote (changed). */
@@ -294,8 +322,12 @@ const chainGap = 20;
 const frameHeight =
   metrics.regionLabelHeight + 2 * metrics.regionPadding + metrics.indexHeight + metrics.cell;
 
-function keyNode(n: HashNode, role: Role, at: Point): NodeLayout {
-  return node(nodeKey(n.id), [{ name: "", value: String(n.key) }], { ...at, role });
+function keyNode(n: HashNode, role: Role, at: Point, tip?: Tip): NodeLayout {
+  return node(nodeKey(n.id), [{ name: "", value: String(n.key) }], {
+    ...at,
+    role,
+    ...(tip === undefined ? {} : { tip }),
+  });
 }
 
 /** What every state of the run needs room for, so the picture never changes size. */
@@ -328,6 +360,7 @@ function tableLabel(state: HashSetState, t: Table): string {
 /** Picture view: a row of buckets, each key in a box hanging under its bucket. */
 export function conceptScene(events: readonly TraceEvent[], step: number): Scene {
   const state = replay(events, step);
+  const bytes = sizes(events);
   const r = roles(state, events[step - 1]);
   const room = measure(events);
   const pitch = room.widest + 12;
@@ -348,6 +381,7 @@ export function conceptScene(events: readonly TraceEvent[], step: number): Scene
         key: cellKey(t.id, b),
         value: c.length === 0 ? "⌀" : "",
         role: r.cells.get(cellKey(t.id, b)) ?? tableRole ?? "neutral",
+        tip: bucketTip(b, c.length === 0, bytes),
       })),
       {
         x: metrics.regionPadding,
@@ -368,10 +402,12 @@ export function conceptScene(events: readonly TraceEvent[], step: number): Scene
         const y =
           top + frameHeight + chainGap + j * (2 * metrics.textPadding + metrics.cell + chainGap);
         const box = keyNode(n, r.nodes.get(id) ?? "neutral", { x: 0, y });
-        const placed = keyNode(n, r.nodes.get(id) ?? "neutral", {
-          x: cell.rect.x + (pitch - box.rect.width) / 2,
-          y,
-        });
+        const placed = keyNode(
+          n,
+          r.nodes.get(id) ?? "neutral",
+          { x: cell.rect.x + (pitch - box.rect.width) / 2, y },
+          nodeTip(n.key, bytes),
+        );
         nodes.push(placed);
         pointers.push(
           pointer(
@@ -389,10 +425,15 @@ export function conceptScene(events: readonly TraceEvent[], step: number): Scene
     const n = state.nodes.get(id);
     if (n === undefined) continue;
     nodes.push(
-      keyNode(n, r.nodes.get(id) ?? "neutral", {
-        x: widest + 24,
-        y: metrics.regionLabelHeight + metrics.regionPadding + metrics.indexHeight,
-      }),
+      keyNode(
+        n,
+        r.nodes.get(id) ?? "neutral",
+        {
+          x: widest + 24,
+          y: metrics.regionLabelHeight + metrics.regionPadding + metrics.indexHeight,
+        },
+        nodeTip(n.key, bytes),
+      ),
     );
   }
   return {
@@ -463,6 +504,7 @@ export function memoryScene(events: readonly TraceEvent[], step: number): Scene 
         key: cellKey(t.id, b),
         value: h === null ? "⌀" : "",
         role: r.cells.get(cellKey(t.id, b)) ?? r.tables.get(t.id) ?? "neutral",
+        tip: bucketTip(b, h === null, bytes),
       })),
       {
         x: (slotX[t.generation % 2] ?? heapX) + metrics.regionPadding,
@@ -503,6 +545,7 @@ export function memoryScene(events: readonly TraceEvent[], step: number): Scene 
             x: heapX + metrics.regionPadding + i * (nodeWidth + 24),
             y: listTop + line * (nodeHeight + 32),
             role: r.nodes.get(id) ?? "neutral",
+            tip: nodeTip(n.key, bytes),
           },
         ),
       );

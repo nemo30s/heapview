@@ -47,3 +47,12 @@ export {
   shadowCss,
 } from "./roles";
 export { focus, labelBox, type Scene, sceneBounds } from "./scene";
+export {
+  type ByteKind,
+  type ByteSegment,
+  type ByteSpan,
+  type Tip,
+  type TipLayout,
+  tipLayout,
+  tipText,
+} from "./tip";

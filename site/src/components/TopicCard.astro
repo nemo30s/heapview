@@ -17,10 +17,11 @@ const frame = topicFrame(topic.entry.id);
 
 <!--
   The whole card is one link: the heading's link stretches over it, so a screen reader hears the
-  title once instead of the picture and the text as one long link name.
+  title once instead of the picture and the text as one long link name. The picture is inert so
+  its shapes' byte tips cannot take focus inside a card that only links.
 -->
 <li class="topic-card">
-  <div class="frame" aria-hidden="true">
+  <div class="frame" aria-hidden="true" inert>
     <Figure scene={frame.scene} title={frame.title} />
   </div>
   <Heading class="name"><a href={href}>{data.title}</a></Heading>

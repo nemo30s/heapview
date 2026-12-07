@@ -37,7 +37,7 @@ describe.each(themes)("the vector in the $name theme", ({ name, background }) =>
       props: { scene: visual.scene(view, events, step), title },
     });
     await expect
-      .element(screen.getByRole("img", { name: title }))
+      .element(screen.getByLabelText(title, { exact: true }))
       .toMatchScreenshot(`vector-${view}-${step}-${name}`);
   });
 });

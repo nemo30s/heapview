@@ -3,7 +3,7 @@ import { camera, sceneBounds } from "@heapview/render";
 import type { Trace, TraceEvent } from "@heapview/trace";
 import { validate } from "@heapview/trace/validate";
 import { describe, expect, it } from "vitest";
-import { caption, conceptScene, memoryScene, replay, sizes, visual } from "./visual";
+import { caption, conceptScene, elementTip, memoryScene, replay, sizes, visual } from "./visual";
 
 // The trace the C++ tests snapshot: push_back of 3, 1, 4, 1, 5 (tests/snapshots/basic.json).
 const trace: unknown = JSON.parse(
@@ -182,5 +182,25 @@ describe("vector operations", () => {
     ops.slice(1).forEach((o, i) => {
       expect(o.first).toBe((ops[i]?.last ?? 0) + 1);
     });
+  });
+});
+
+describe("vector tips", () => {
+  it.each([
+    ["Picture", conceptScene],
+    ["Memory", memoryScene],
+  ])("gives every element in the %s view its size from the model", (_, draw) => {
+    const { element } = sizes(events);
+    for (let step = 0; step <= events.length; step++) {
+      const cells = draw(events, step).rows?.flatMap((r) => r.cells) ?? [];
+      for (const c of cells.filter((c) => c.kind === "value")) {
+        expect(c.tip?.bytes?.map((b) => b.bytes)).toEqual([element]);
+      }
+      expect(cells.filter((c) => c.kind === "spare").every((c) => c.tip === undefined)).toBe(true);
+    }
+  });
+
+  it("names an element by its index and value", () => {
+    expect(elementTip(2, 4, 4).title).toBe("Element 2: 4");
   });
 });
