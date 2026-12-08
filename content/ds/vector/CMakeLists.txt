@@ -1,7 +1,7 @@
-add_library(hv_vector examples/basic.cpp)
+add_library(hv_vector examples/basic.cpp examples/calls.cpp)
 # Includes are repository-relative, such as "content/ds/vector/impl.hpp".
 target_include_directories(hv_vector PUBLIC "${PROJECT_SOURCE_DIR}")
-target_link_libraries(hv_vector PUBLIC hv::trace)
+target_link_libraries(hv_vector PUBLIC hv::trace hv::calls)
 
 if(BUILD_TESTING AND NOT EMSCRIPTEN)
     add_executable(hv_vector_tests tests/vector_test.cpp)

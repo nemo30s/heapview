@@ -1,4 +1,5 @@
 #include "content/ds/hash-set/examples/basic.hpp"
+#include "content/ds/hash-set/examples/calls.hpp"
 #include "content/ds/hash-set/impl.hpp"
 
 #include <hv/trace.hpp>
@@ -275,6 +276,20 @@ TEST_CASE("the first rehash out of the single bucket frees nothing") {
     CHECK(set.bucket_count() == 13);
     using namespace std::string_view_literals;
     CHECK(kinds(s) == std::vector{"call"sv, "hash"sv, "alloc"sv, "rehash"sv, "alloc"sv, "link"sv});
+}
+
+TEST_CASE("typed calls run on the model, each announced by a call event") {
+    const hv::trace::session s;
+    REQUIRE_FALSE(hv::hash_set_examples::run_calls("s.insert(42); s.find(42); s.erase(9);"));
+    using namespace std::string_view_literals;
+    CHECK(kinds(s) == std::vector{"call"sv, "alloc"sv,                     // s(5)
+                                  "call"sv, "hash"sv, "alloc"sv, "link"sv, // insert(42)
+                                  "call"sv, "hash"sv, "compare"sv,         // find(42)
+                                  "call"sv, "hash"sv});                    // erase(9)
+    CHECK(hv::hash_set_examples::run_calls("s.insert(1);\ns.insrt(4);") ==
+          hv::calls::error{.message = "s.insrt is not a call this model has. It has insert, "
+                                      "erase, find, count, contains, reserve, rehash.",
+                           .where = {.from = 15, .to = 20}});
 }
 
 TEST_CASE("the basic example's trace matches its snapshot") {

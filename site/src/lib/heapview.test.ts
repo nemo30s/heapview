@@ -15,6 +15,17 @@ describe("parseTrace", () => {
     expect(parseTrace("{").ok).toBe(false);
   });
 
+  it("passes on a call error with the text to underline", () => {
+    expect(
+      parseTrace('{"error":{"message":"Expected ; to end the call.","from":11,"to":11}}'),
+    ).toEqual({
+      ok: false,
+      error: "Expected ; to end the call.",
+      at: { from: 11, to: 11 },
+    });
+    expect(parseTrace('{"error":"broken"}').ok).toBe(false);
+  });
+
   it("names what breaks the schema", () => {
     const result = parseTrace('{"version":2,"events":[]}');
     expect(result.ok).toBe(false);
@@ -48,6 +59,20 @@ describe("heapview.mjs", () => {
     ]);
     expect(result.trace.events[4]?.data).toEqual({ index: 3 });
     expect(result.trace.events[0]?.file).toBe("engine/wasm/examples/linear_search.cpp");
+  });
+
+  it.runIf(built)("runs typed calls, each one a call step before the model's steps", async () => {
+    const heapview = await loadHeapview(moduleUrl);
+    const result = heapview.run("hv_hash_set_calls", ["s.insert(17); s.erase(17);"]);
+    if (!result.ok) throw new Error(result.error);
+    const calls = result.trace.events.filter((e) => e.kind === "call" && "statement" in e.data);
+    expect(calls.map((e) => e.data["function"])).toEqual(["insert", "erase"]);
+    expect(calls[1]?.data).toMatchObject({ statement: 1, from: 14, to: 25 });
+    expect(result.trace.events.at(-1)?.kind).toBe("free");
+    expect(heapview.run("hv_vector_calls", ["v.pop_back();"])).toMatchObject({
+      ok: false,
+      at: { from: 0, to: 12 },
+    });
   });
 
   it.runIf(built)("refuses input it cannot parse", async () => {

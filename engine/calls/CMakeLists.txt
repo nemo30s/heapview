@@ -1,0 +1,10 @@
+add_library(hv_calls src/calls.cpp)
+add_library(hv::calls ALIAS hv_calls)
+target_include_directories(hv_calls PUBLIC include)
+target_link_libraries(hv_calls PUBLIC hv::trace)
+
+if(BUILD_TESTING AND NOT EMSCRIPTEN)
+    add_executable(hv_calls_tests tests/calls_test.cpp)
+    target_link_libraries(hv_calls_tests PRIVATE hv::calls Catch2::Catch2WithMain)
+    catch_discover_tests(hv_calls_tests)
+endif()

@@ -1,7 +1,10 @@
 #include "content/ds/hash-set/examples/basic.hpp"
+#include "content/ds/hash-set/examples/calls.hpp"
 #include "content/ds/vector/examples/basic.hpp"
+#include "content/ds/vector/examples/calls.hpp"
 #include "examples/linear_search.hpp"
 
+#include <hv/calls.hpp>
 #include <hv/trace.hpp>
 
 #include <algorithm>
@@ -11,8 +14,9 @@
 #include <string>
 #include <vector>
 
-// The C interface JavaScript calls through ccall. Each function returns the run's trace as JSON,
-// or null for input it cannot parse. The text stays valid until the next call.
+// The C interface JavaScript calls through ccall. Each function returns the run's trace as JSON;
+// the comma-list examples return null for input they cannot parse, and the call runners an error
+// object with the text to underline. The text stays valid until the next call.
 namespace {
 
 std::string& last_trace() {
@@ -29,6 +33,13 @@ std::optional<std::vector<int>> parse_ints(const char* text) {
         return std::nullopt;
     }
     return std::vector<int>(parsed->begin(), parsed->end());
+}
+
+template <typename Run> const char* run_program(Run run, const char* program) {
+    const hv::trace::session session;
+    const auto error = run(program);
+    last_trace() = error ? hv::calls::to_json(*error) : session.json();
+    return last_trace().c_str();
 }
 
 } // namespace
@@ -65,4 +76,12 @@ extern "C" const char* hv_hash_set_insert(const char* keys) {
     hv::hash_set_examples::insert_all(*ints);
     last_trace() = session.json();
     return last_trace().c_str();
+}
+
+extern "C" const char* hv_vector_calls(const char* program) {
+    return run_program(hv::vector_examples::run_calls, program);
+}
+
+extern "C" const char* hv_hash_set_calls(const char* program) {
+    return run_program(hv::hash_set_examples::run_calls, program);
 }
