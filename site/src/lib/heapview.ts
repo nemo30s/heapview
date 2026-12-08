@@ -1,8 +1,36 @@
 import type { Trace, TraceValue } from "@heapview/trace";
 import { validate } from "@heapview/trace/validate";
 
-/** One example run: a trace that passed trace.schema.json, or why there is none. */
-export type RunResult = { ok: true; trace: Trace } | { ok: false; error: string };
+/** Characters [from, to) of the reader's program, to underline under an error. */
+export interface TextSpan {
+  readonly from: number;
+  readonly to: number;
+}
+
+/**
+ * One run: a trace that passed trace.schema.json, or why there is none. `at` is where the reader's
+ * program went wrong, when the error is about their calls.
+ */
+export type RunResult = { ok: true; trace: Trace } | { ok: false; error: string; at?: TextSpan };
+
+// The C++ call runners return {"error":{"message","from","to"}} instead of a trace.
+function callError(data: unknown): RunResult | undefined {
+  if (typeof data !== "object" || data === null || !("error" in data)) return undefined;
+  const e: unknown = data.error;
+  if (
+    typeof e === "object" &&
+    e !== null &&
+    "message" in e &&
+    typeof e.message === "string" &&
+    "from" in e &&
+    typeof e.from === "number" &&
+    "to" in e &&
+    typeof e.to === "number"
+  ) {
+    return { ok: false, error: e.message, at: { from: e.from, to: e.to } };
+  }
+  return { ok: false, error: "The module returned an error it could not describe." };
+}
 
 /** Parses what the module returned and checks it against the schema before anything draws it. */
 export function parseTrace(json: string): RunResult {
@@ -12,6 +40,8 @@ export function parseTrace(json: string): RunResult {
   } catch {
     return { ok: false, error: "The module returned text that is not JSON." };
   }
+  const refused = callError(data);
+  if (refused !== undefined) return refused;
   if (!validate(data)) {
     const reasons = (validate.errors ?? []).map(
       (e) => `${e.instancePath || "/"} ${e.message ?? "is invalid"}`,

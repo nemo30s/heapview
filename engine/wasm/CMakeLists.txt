@@ -16,7 +16,7 @@ if(EMSCRIPTEN)
         -sEXPORT_ES6
         -sENVIRONMENT=web,node
         -sALLOW_MEMORY_GROWTH
-        -sEXPORTED_FUNCTIONS=_hv_linear_search,_hv_vector_push_back,_hv_hash_set_insert
+        -sEXPORTED_FUNCTIONS=_hv_linear_search,_hv_vector_push_back,_hv_hash_set_insert,_hv_vector_calls,_hv_hash_set_calls
         -sEXPORTED_RUNTIME_METHODS=ccall,UTF8ToString)
     set(site_wasm "${PROJECT_SOURCE_DIR}/site/public/wasm")
     add_custom_command(TARGET heapview POST_BUILD

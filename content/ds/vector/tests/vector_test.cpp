@@ -1,4 +1,5 @@
 #include "content/ds/vector/examples/basic.hpp"
+#include "content/ds/vector/examples/calls.hpp"
 #include "content/ds/vector/impl.hpp"
 
 #include <hv/trace.hpp>
@@ -256,6 +257,22 @@ TEST_CASE("shrink_to_fit swaps in an exact block, then frees the old one") {
     all = kinds(s);
     CHECK(std::vector(all.begin() + static_cast<std::ptrdiff_t>(before), all.end()) ==
           std::vector{"free"sv});
+}
+
+TEST_CASE("typed calls run on the model, and pop_back on an empty vector stops the run") {
+    const hv::trace::session s;
+    REQUIRE_FALSE(
+        hv::vector_examples::run_calls("v.push_back(1); v.clear(); v.shrink_to_fit(); v.clear();"));
+    using namespace std::string_view_literals;
+    CHECK(kinds(s) == std::vector{"call"sv,                                 // vector()
+                                  "call"sv, "alloc"sv, "write"sv, "link"sv, // push_back(1)
+                                  "call"sv, "pop"sv,                        // clear()
+                                  "call"sv, "free"sv,                       // shrink_to_fit()
+                                  "call"sv});                               // clear(): nothing
+    CHECK(hv::vector_examples::run_calls("v.push_back(1); v.pop_back(); v.pop_back();") ==
+          hv::calls::error{.message = "v is empty here, and pop_back() on an empty vector is "
+                                      "undefined behaviour in C++, so the run stops.",
+                           .where = {.from = 30, .to = 42}});
 }
 
 TEST_CASE("the basic example's trace matches its snapshot") {

@@ -13,11 +13,13 @@ import { expect, test } from "@playwright/test";
  * without script: 15.9 KiB then. Topic page CSS went from 3 to 4 KiB on 6 December 2026 for the
  * player card, its toolbar, tabs and round controls: 3.4 KiB then; and to 5 KiB the same day for
  * the header chips and the "Good to know" cards: 4.7 KiB then; and to 6 KiB on 7 December 2026
- * for the focus ring and cursor of shapes with byte tips: 5.1 KiB then.
+ * for the focus ring and cursor of shapes with byte tips: 5.1 KiB then. The WebAssembly module
+ * went from 16 to 22 KiB on 8 December 2026 for the call parser and its error messages: 19.9 KiB
+ * then, built with -Oz, since a run is too small for speed to matter.
  */
 const budget = {
   index: { html: 8, css: 3, js: 24, font: 198 },
-  topic: { html: 18, css: 6, js: 178, font: 214, wasm: 16 },
+  topic: { html: 18, css: 6, js: 178, font: 214, wasm: 22 },
 } as const satisfies Record<string, Partial<Record<Kind, number>>>;
 
 type Kind = "html" | "css" | "js" | "font" | "wasm";

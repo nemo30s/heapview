@@ -45,7 +45,9 @@
       "inherits": "base",
       "toolchainFile": "$env{EMSDK}/upstream/emscripten/cmake/Modules/Platform/Emscripten.cmake",
       "cacheVariables": {
-        "CMAKE_BUILD_TYPE": "Release",
+        "CMAKE_BUILD_TYPE": "MinSizeRel",
+        "CMAKE_CXX_FLAGS_MINSIZEREL": "-Oz -DNDEBUG",
+        "CMAKE_EXE_LINKER_FLAGS_MINSIZEREL": "-Oz",
         "BUILD_TESTING": "OFF"
       }
     }
