@@ -2,7 +2,7 @@
 import type { CostTable as Cost, Counter, View } from "@heapview/content/types";
 import type { Scene } from "@heapview/render";
 import type { TraceEvent } from "@heapview/trace";
-import { type Snippet, untrack } from "svelte";
+import { onMount, type Snippet, untrack } from "svelte";
 import { runCamera } from "../../lib/camera";
 import { formatData } from "../../lib/heapview";
 import {
@@ -15,6 +15,7 @@ import {
   speeds,
   update,
 } from "../../lib/player";
+import { play, savedSound, soundKey, sounds, tone } from "../../lib/sound";
 import Figure from "../render/Figure.svelte";
 import CodeView from "./CodeView.svelte";
 import CostTable from "./CostTable.svelte";
@@ -110,10 +111,30 @@ const playing = $derived(program !== undefined && tab === "program" ? program : 
 const shot = $derived(cost === undefined ? runCamera(events, scene) : undefined);
 const view = $derived(shot?.views[player.step]);
 
+// Sound is off until the reader turns it on, and only ever repeats what the picture shows.
+let sound = $state(false);
+let audio: AudioContext | undefined;
+onMount(() => {
+  sound = savedSound(localStorage.getItem(soundKey));
+});
+
+function toggleSound() {
+  sound = !sound;
+  localStorage.setItem(soundKey, sound ? "on" : "off");
+  if (sound) audio ??= new AudioContext();
+}
+
 function act(action: PlayerAction) {
   const before = player.step;
   player = update(player, action);
-  if (player.step !== before) onstep?.(player.step);
+  if (player.step === before) return;
+  onstep?.(player.step);
+  const ended = events[player.step - 1];
+  const note =
+    sound && ended !== undefined && sounds(before, player.step) ? tone(ended.kind) : undefined;
+  if (note === undefined) return;
+  audio ??= new AudioContext();
+  play(audio, note);
 }
 
 $effect(() => {
@@ -234,6 +255,12 @@ function onkeydown(e: KeyboardEvent) {
         {#each speeds as s (s)}<option value={s}>{s}×</option>{/each}
       </select>
     </label>
+    <button type="button" class="round" aria-label="Sound" aria-pressed={sound} onclick={toggleSound}>
+      <svg viewBox="0 0 24 24" aria-hidden="true">
+        <path class="fill" d="M3 9h4l5-4v14l-5-4H3z" />
+        {#if sound}<path d="M15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11" />{:else}<path d="m16 9.5 5 5m0-5-5 5" />{/if}
+      </svg>
+    </button>
     {#if counters !== undefined}
       <!-- Cost shown where it happens (blueprint, rule 7). -->
       <dl class="counters">
