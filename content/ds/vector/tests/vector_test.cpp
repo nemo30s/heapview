@@ -7,14 +7,18 @@
 
 #include <algorithm>
 #include <array>
+#include <cstddef>
+#include <cstdint>
 #include <cstdlib>
 #include <filesystem>
 #include <fstream>
 #include <ranges>
 #include <source_location>
 #include <sstream>
+#include <stdexcept>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 namespace {
@@ -126,6 +130,132 @@ TEST_CASE("reserve past the capacity relocates without writing, and below it doe
     const auto all = kinds(s);
     CHECK(std::vector(all.begin() + static_cast<std::ptrdiff_t>(before), all.end()) ==
           std::vector{"alloc"sv, "move"sv, "free"sv, "link"sv});
+}
+
+TEST_CASE("pop_back, clear, resize and shrink_to_fit agree with std::vector at every step") {
+#if !defined(__GLIBCXX__)
+    SKIP("hv::vector models libstdc++; this build uses another standard library");
+#endif
+    std::vector<int> real;
+    hv::vector<int> model;
+    // A fixed linear congruential sequence picks each call and its argument.
+    std::uint64_t state = 1;
+    const auto next = [&state](std::uint64_t bound) {
+        state = (state * 6364136223846793005U) + 1442695040888963407U;
+        return (state >> 33U) % bound;
+    };
+    for (int i = 0; i < 3000; ++i) {
+        CAPTURE(i);
+        switch (next(10)) {
+        case 0:
+        case 1:
+        case 2:
+            real.push_back(i);
+            model.push_back(i);
+            break;
+        case 3:
+        case 4:
+            if (!real.empty()) {
+                real.pop_back();
+                model.pop_back();
+            }
+            break;
+        case 5: {
+            const auto n = static_cast<std::size_t>(next(3 * real.size() + 4));
+            real.resize(n);
+            model.resize(n);
+            break;
+        }
+        case 6:
+            real.shrink_to_fit();
+            model.shrink_to_fit();
+            break;
+        case 7: {
+            const auto n = static_cast<std::size_t>(next(2 * real.capacity() + 4));
+            real.reserve(n);
+            model.reserve(n);
+            break;
+        }
+        case 8:
+            if (next(8) == 0) {
+                real.clear();
+                model.clear();
+            }
+            break;
+        default:
+            break;
+        }
+        REQUIRE(model.size() == real.size());
+        REQUIRE(model.capacity() == real.capacity());
+        REQUIRE(std::ranges::equal(model.elements(), real));
+    }
+}
+
+TEST_CASE("pop_back and clear move the end back in one step and keep the block") {
+    const hv::trace::session s;
+    hv::vector<int> v;
+    v.reserve(4);
+    v.push_back(5);
+    v.push_back(6);
+    v.push_back(7);
+    const auto before = s.events().size();
+    v.pop_back();
+    v.clear();
+    v.clear(); // already empty: nothing happens
+    CHECK(v.capacity() == 4);
+    using data = std::vector<std::pair<std::string, hv::trace::value>>;
+    const auto& e = s.events();
+    REQUIRE(e.size() == before + 2);
+    CHECK(e[before].data == data{{"block", std::int64_t{1}},
+                                 {"index", std::int64_t{2}},
+                                 {"count", std::int64_t{1}},
+                                 {"value", std::int64_t{7}}});
+    CHECK(e[before + 1].data ==
+          data{{"block", std::int64_t{1}}, {"index", std::int64_t{0}}, {"count", std::int64_t{2}}});
+    CHECK_THROWS_AS(v.pop_back(), std::out_of_range);
+}
+
+TEST_CASE("resize past the capacity grows by the size or the elements added, if more") {
+    const hv::trace::session s;
+    hv::vector<int> v;
+    v.reserve(4);
+    for (const int x : {1, 2, 3}) {
+        v.push_back(x);
+    }
+    const auto before = s.events().size();
+    v.resize(5); // 2 more with room for 1: 3 + max(3, 2) = 6
+    CHECK(v.capacity() == 6);
+    CHECK(std::ranges::equal(v.elements(), std::array{1, 2, 3, 0, 0}));
+    v.resize(20); // 15 more: 5 + max(5, 15) = 20, not a doubling
+    CHECK(v.capacity() == 20);
+    using namespace std::string_view_literals;
+    const auto all = kinds(s);
+    CHECK(std::vector(all.begin() + static_cast<std::ptrdiff_t>(before),
+                      all.begin() + static_cast<std::ptrdiff_t>(before) + 8) ==
+          std::vector{"alloc"sv, "write"sv, "write"sv, "move"sv, "move"sv, "move"sv, "free"sv,
+                      "link"sv});
+}
+
+TEST_CASE("shrink_to_fit swaps in an exact block, then frees the old one") {
+    const hv::trace::session s;
+    hv::vector<int> v;
+    v.reserve(8);
+    v.push_back(4);
+    v.push_back(9);
+    auto before = s.events().size();
+    v.shrink_to_fit();
+    CHECK(v.capacity() == 2);
+    using namespace std::string_view_literals;
+    auto all = kinds(s);
+    CHECK(std::vector(all.begin() + static_cast<std::ptrdiff_t>(before), all.end()) ==
+          std::vector{"alloc"sv, "move"sv, "move"sv, "link"sv, "free"sv});
+    v.clear();
+    before = s.events().size();
+    v.shrink_to_fit(); // nothing to keep: no new block, only the free
+    CHECK(v.capacity() == 0);
+    all = kinds(s);
+    CHECK(std::vector(all.begin() + static_cast<std::ptrdiff_t>(before), all.end()) ==
+          std::vector{"free"sv});
 }
 
 TEST_CASE("the basic example's trace matches its snapshot") {

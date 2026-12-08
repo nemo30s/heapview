@@ -2,7 +2,8 @@
 
 /// @file
 /// hv::vector models std::vector from libstdc++ 16 (bits/vector.tcc) and records what it does:
-/// every allocation, element write, relocation and free is one trace event, so one step.
+/// every allocation, element write, relocation, removal and free is one trace event, so one step.
+/// Calls that change nothing in memory, such as reserve below the capacity, record nothing.
 
 #include <hv/reference.hpp>
 #include <hv/trace.hpp>
@@ -11,6 +12,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <span>
+#include <stdexcept>
 #include <type_traits>
 #include <utility>
 #include <vector>
@@ -69,6 +71,63 @@ public:
         replace_with(std::move(next));
     }
 
+    /// Removes the last element: _M_finish moves back one; destroying an int does nothing.
+    /// std::vector leaves pop_back on an empty vector undefined; the model refuses it.
+    void pop_back() {
+        if (size_ == 0) {
+            throw std::out_of_range("pop_back() on an empty vector is undefined behaviour");
+        }
+        --size_;
+        trace::emit(trace::kind::pop, {{"block", storage_.id},
+                                       {"index", wide(size_)},
+                                       {"count", std::int64_t{1}},
+                                       {"value", wide(storage_.cells[size_])}});
+    }
+
+    /// Removes every element and keeps the block: _M_erase_at_end(_M_start).
+    void clear() { erase_at_end(0); }
+
+    /// Grows with zeros or shrinks to `n` elements. Growing past the capacity is libstdc++'s
+    /// _M_default_append, whose _M_check_len(n - size) gives the size plus the larger of the size
+    /// and the elements added, so resize can more than double; shrinking is _M_erase_at_end.
+    void resize(std::size_t n) {
+        if (n < size_) {
+            erase_at_end(n);
+            return;
+        }
+        const std::size_t added = n - size_;
+        if (added <= capacity() - size_) {
+            write_zeros(storage_, n);
+            size_ = n;
+            return;
+        }
+        block next = allocate(size_ + std::max(size_, added));
+        write_zeros(next, n);
+        relocate_into(next);
+        size_ = n;
+        replace_with(std::move(next));
+    }
+
+    /// Gives back spare capacity, as libstdc++'s __shrink_to_fit_aux does: build a vector of
+    /// exactly size() elements, swap it in, then free the old block when the temporary goes. An
+    /// empty vector allocates nothing and is left with no block.
+    void shrink_to_fit() {
+        if (capacity() == size_) {
+            return;
+        }
+        block next = size_ == 0 ? block{} : allocate(size_);
+        relocate_into(next);
+        block old = std::exchange(storage_, std::move(next));
+        if (storage_.id != 0) {
+            trace::emit(
+                trace::kind::link,
+                {{"block", storage_.id}, {"size", wide(size_)}, {"capacity", wide(capacity())}});
+        }
+        trace::emit(trace::kind::free, {{"block", old.id},
+                                        {"capacity", wide(old.cells.size())},
+                                        {"bytes", wide(old.cells.size() * reference_size<T>)}});
+    }
+
 private:
     // One heap block. Its cells are a std::vector only so the memory is owned; the model never
     // grows it, and its size is the block's capacity.
@@ -85,6 +144,26 @@ private:
             trace::kind::alloc,
             {{"block", b.id}, {"capacity", wide(n)}, {"bytes", wide(n * reference_size<T>)}});
         return b;
+    }
+
+    // _M_erase_at_end: _M_finish moves back to `n`. One step however many elements go, because
+    // ints need no destructor calls.
+    void erase_at_end(std::size_t n) {
+        if (n == size_) {
+            return;
+        }
+        trace::emit(trace::kind::pop,
+                    {{"block", storage_.id}, {"index", wide(n)}, {"count", wide(size_ - n)}});
+        size_ = n;
+    }
+
+    // __uninitialized_default_n_a: value-initialise the cells from the size up to `n`.
+    void write_zeros(block& b, std::size_t n) {
+        for (std::size_t i = size_; i < n; ++i) {
+            b.cells[i] = T{};
+            trace::emit(trace::kind::write,
+                        {{"block", b.id}, {"index", wide(i)}, {"value", wide(b.cells[i])}});
+        }
     }
 
     // libstdc++ relocates trivially copyable elements with one memmove; the trace shows the same
