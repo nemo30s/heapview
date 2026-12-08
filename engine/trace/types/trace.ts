@@ -6,6 +6,7 @@ export type TraceEventKind =
   | "hash"
   | "compare"
   | "link"
+  | "unlink"
   | "rehash"
   | "copy"
   | "move"

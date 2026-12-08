@@ -25,6 +25,7 @@ enum class kind : std::uint8_t {
     hash,
     compare,
     link,
+    unlink,
     rehash,
     copy,
     move,

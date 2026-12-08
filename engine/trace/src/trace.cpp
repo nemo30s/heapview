@@ -87,6 +87,8 @@ std::string_view name(kind k) noexcept {
         return "compare";
     case kind::link:
         return "link";
+    case kind::unlink:
+        return "unlink";
     case kind::rehash:
         return "rehash";
     case kind::copy:

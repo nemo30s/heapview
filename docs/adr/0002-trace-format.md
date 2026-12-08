@@ -30,7 +30,7 @@ must be written down once and checked on both sides.
 
 - **Events are steps.** The array order is the order things happened, and one event is one step
   (blueprint rule 4). There is no timestamp or sequence number to drift from that order.
-- **`kind`** is one of a fixed list: `alloc`, `free`, `hash`, `compare`, `link`, `rehash`, `copy`,
+- **`kind`** is one of a fixed list: `alloc`, `free`, `hash`, `compare`, `link`, `unlink`, `rehash`, `copy`,
   `move`, `swap`, `write`, `visit`, `push`, `pop`, `call`, `return`.
 - **`file` and `line`** come from `std::source_location` at the emitting call. The emit function
   takes it as a defaulted parameter, which C++ evaluates at the call site, so no macro is needed.

@@ -4,7 +4,9 @@
 /// hv::unordered_set models std::unordered_set from libstdc++ 16 and records what it does: every
 /// hash, key comparison, allocation, link and rehash is one trace event, so one step. The table
 /// keeps one singly linked list of all nodes; a bucket points at the node *before* its first node,
-/// or at _M_before_begin, the list head inside the set object (bits/hashtable.h). Bucket counts
+/// or at _M_before_begin, the list head inside the set object (bits/hashtable.h). Lookups follow
+/// _M_locate, which in libstdc++ 16 hashes every key: the linear scan it keeps for small tables
+/// applies only to slow hashes, never to int (__small_size_threshold is 0). Bucket counts
 /// follow _Prime_rehash_policy (src/c++11/hashtable_c++0x.cc) with the default max_load_factor 1.
 
 #include <hv/reference.hpp>
@@ -20,6 +22,7 @@
 #include <span>
 #include <stdexcept>
 #include <string>
+#include <string_view>
 #include <utility>
 #include <vector>
 
@@ -94,7 +97,7 @@ public:
         }
     }
 
-    [[nodiscard]] std::size_t size() const noexcept { return nodes_.size(); }
+    [[nodiscard]] std::size_t size() const noexcept { return count_; }
     [[nodiscard]] std::size_t bucket_count() const noexcept { return buckets_.heads.size(); }
 
     /// The bucket `key` belongs in, as std::unordered_set::bucket computes it.
@@ -115,13 +118,8 @@ public:
     /// _M_insert_unique: hash, compare against the bucket's chain, allocate the node, rehash if
     /// the new size would pass the load factor, then link the node at the front of its bucket.
     bool insert(const Key& key) {
-        const std::uint64_t code = hash(key);
-        std::size_t index = bucket(key);
-        trace::emit(trace::kind::hash, {{"key", wide(key)},
-                                        {"hash", std::to_string(code)},
-                                        {"bucket", wide(index)},
-                                        {"buckets", wide(bucket_count())}});
-        if (in_bucket(index, key)) {
+        std::size_t index = hashed(key, "insert");
+        if (find_before(index, key)) {
             return false;
         }
         const std::size_t n = allocate_node(key);
@@ -130,7 +128,31 @@ public:
             index = bucket(key);
         }
         link_at_bucket_front(index, n);
+        ++count_;
         return true;
+    }
+
+    /// The key equal to `key`, if the set holds one. std::unordered_set::find returns an iterator;
+    /// the model has none, so it returns the key it found.
+    [[nodiscard]] std::optional<Key> find(const Key& key) { return locate(key, "find"); }
+
+    /// 1 if the set holds `key`, else 0: find, as libstdc++'s count does for unique keys.
+    [[nodiscard]] std::size_t count(const Key& key) { return locate(key, "count") ? 1 : 0; }
+
+    /// Whether the set holds `key`: find, as std::unordered_set::contains does.
+    [[nodiscard]] bool contains(const Key& key) { return locate(key, "contains").has_value(); }
+
+    /// Removes `key` if the set holds it; returns how many keys it removed, 0 or 1. Like
+    /// libstdc++'s erase(const key_type&): _M_locate, then _M_erase unlinks and frees the node.
+    /// The bucket array never shrinks.
+    std::size_t erase(const Key& key) {
+        const std::size_t index = hashed(key, "erase");
+        const auto before = find_before(index, key);
+        if (!before) {
+            return 0;
+        }
+        unlink_after(index, *before);
+        return 1;
     }
 
     /// Sets the bucket count to at least `count`, and enough for the size, as
@@ -190,24 +212,75 @@ private:
         return before == before_begin ? first_ : nodes_[before].next;
     }
 
-    // _M_find_before_node: walk bucket `index` while the nodes still belong to it.
-    bool in_bucket(std::size_t index, const Key& key) {
-        const std::size_t before = buckets_.heads[index];
-        if (before == none) {
-            return false;
+    // Hashes `key` for the public call `function`, which the event names so the visual can tell
+    // an insert from a lookup or an erase; returns the key's bucket.
+    std::size_t hashed(const Key& key, std::string_view function) {
+        const std::size_t index = bucket(key);
+        trace::emit(trace::kind::hash, {{"key", wide(key)},
+                                        {"hash", std::to_string(hash(key))},
+                                        {"bucket", wide(index)},
+                                        {"buckets", wide(bucket_count())},
+                                        {"function", std::string{function}}});
+        return index;
+    }
+
+    // _M_locate for a lookup: hash, then search the key's bucket.
+    std::optional<Key> locate(const Key& key, std::string_view function) {
+        const std::size_t index = hashed(key, function);
+        if (find_before(index, key)) {
+            return key;
         }
-        for (std::size_t n = next_of(before);; n = nodes_[n].next) {
+        return std::nullopt;
+    }
+
+    // _M_find_before_node: walk bucket `index` while the nodes still belong to it, and return the
+    // node before the one holding `key`, if any.
+    std::optional<std::size_t> find_before(std::size_t index, const Key& key) {
+        std::size_t before = buckets_.heads[index];
+        if (before == none) {
+            return std::nullopt;
+        }
+        for (std::size_t n = next_of(before);; before = n, n = nodes_[n].next) {
             const bool equal = nodes_[n].key == key;
             trace::emit(trace::kind::compare,
                         {{"lhs", wide(key)}, {"rhs", wide(nodes_[n].key)}, {"equal", equal}});
             if (equal) {
-                return true;
+                return before;
             }
             const std::size_t next = nodes_[n].next;
             if (next == none || bucket(nodes_[next].key) != index) {
-                return false;
+                return std::nullopt;
             }
         }
+    }
+
+    // _M_erase: point the node before at the one after, keep every bucket pointing at the node
+    // before its first (_M_remove_bucket_begin), then free the node.
+    void unlink_after(std::size_t index, std::size_t before) {
+        std::size_t& link = next_of(before);
+        const std::size_t n = link;
+        const std::size_t next = nodes_[n].next;
+        const std::size_t next_index = next == none ? index : bucket(nodes_[next].key);
+        std::size_t& head = buckets_.heads[index];
+        if (head == before) {
+            if (next == none) {
+                head = none;
+            } else if (next_index != index) {
+                buckets_.heads[next_index] = head;
+                head = none;
+            }
+        } else if (next_index != index) {
+            buckets_.heads[next_index] = before;
+        }
+        link = next;
+        trace::emit(trace::kind::unlink, {{"block", nodes_[n].id},
+                                          {"bucket", wide(index)},
+                                          {"after", id_of(before)},
+                                          {"next", next == none ? 0 : nodes_[next].id}});
+        trace::emit(trace::kind::free, {{"block", nodes_[n].id},
+                                        {"value", wide(nodes_[n].key)},
+                                        {"bytes", wide(unordered_set_node_bytes<Key>)}});
+        --count_;
     }
 
     std::size_t allocate_node(const Key& key) {
@@ -271,7 +344,7 @@ private:
     // _Prime_rehash_policy::_M_need_rehash, with max_load_factor 1: the new bucket count, if the
     // size after inserting `n_ins` more would pass the threshold.
     std::optional<std::size_t> need_rehash(std::size_t n_ins) {
-        const std::size_t n_elt = size() - 1; // the new node is allocated, not yet counted
+        const std::size_t n_elt = count_; // the new node is allocated, not yet counted
         if (n_elt + n_ins <= next_resize_) {
             return std::nullopt;
         }
@@ -324,9 +397,10 @@ private:
         buckets_ = std::move(next);
     }
 
-    std::vector<node> nodes_;
+    std::vector<node> nodes_;  // every node allocated; an erased one stays here, unreachable
     std::size_t first_ = none; // _M_before_begin._M_nxt
     bucket_array buckets_{{none}, 0};
+    std::size_t count_ = 0;       // _M_element_count
     std::size_t next_resize_ = 0; // _M_next_resize: the size that triggers the next rehash
     std::int64_t blocks_ = 0;
 };
