@@ -1,4 +1,5 @@
 import { existsSync, readFileSync } from "node:fs";
+import { visual as hashSet } from "@heapview/content/ds/hash-set/visual";
 import { describe, expect, it } from "vitest";
 import { formatData, loadHeapview, parseTrace } from "./heapview";
 
@@ -102,17 +103,25 @@ describe("heapview.mjs", () => {
   // WebAssembly has 32-bit size_t; the model computes in 64 bits, so the trace must be the one the
   // native tests snapshot on x86-64, byte counts and hashes included.
   it.runIf(built)(
-    "runs the hash set example exactly as the native snapshot records it",
+    "runs the hash set page's programs exactly as the native snapshots record them",
     async () => {
       const heapview = await loadHeapview(moduleUrl);
-      const snapshot = new URL(
-        "../../../content/ds/hash-set/tests/snapshots/basic.json",
-        import.meta.url,
-      );
-      const result = heapview.run("hv_hash_set_insert", ["42, 7, 19, 3, 12, 30"]);
-      if (!result.ok) throw new Error(result.error);
-      expect(result.trace).toEqual(JSON.parse(readFileSync(snapshot, "utf8")));
-      expect(heapview.run("hv_hash_set_insert", ["-1"]).ok).toBe(true);
+      const snapshot = (file: string) =>
+        JSON.parse(
+          readFileSync(
+            new URL(`../../../content/ds/hash-set/tests/snapshots/${file}`, import.meta.url),
+            "utf8",
+          ),
+        );
+      const run = (program: string) => {
+        const result = heapview.run(hashSet.entry, [program]);
+        if (!result.ok) throw new Error(result.error);
+        return result.trace;
+      };
+      expect(run(hashSet.defaultInput)).toEqual(snapshot("basic.json"));
+      const findErase = hashSet.presets.find((p) => p.label === "Find and erase");
+      expect(run(findErase?.input ?? "")).toEqual(snapshot("find_erase.json"));
+      expect(run("s.insert(-1);").events).not.toHaveLength(0);
     },
   );
 });

@@ -6,18 +6,18 @@ import { render } from "vitest-browser-svelte";
 import basic from "../../../../content/ds/hash-set/tests/snapshots/basic.json?raw";
 import Figure from "./Figure.svelte";
 
-// The trace the C++ tests snapshot: s(5), then insert 42, 7, 19, 3, 12, 30.
+// The trace the C++ tests snapshot: s(5), then insert 42, 7, 19, 3, 12, 30, each after its call.
 const trace: unknown = JSON.parse(basic);
 if (!validate(trace)) throw new Error("basic.json does not match trace.schema.json");
 const { events } = trace as Trace;
 
-// Step 7 is the first collision; step 27 is mid-rehash, two arrays live and three keys relinked;
-// step 31 is the end.
+// Step 9 is the first collision; step 33 is mid-rehash, two arrays live and three keys relinked;
+// step 37 is the end.
 const frames = [
-  { view: "concept", step: 7 },
-  { view: "concept", step: 27 },
-  { view: "memory", step: 27 },
-  { view: "memory", step: 31 },
+  { view: "concept", step: 9 },
+  { view: "concept", step: 33 },
+  { view: "memory", step: 33 },
+  { view: "memory", step: 37 },
 ] as const;
 
 const themes = [

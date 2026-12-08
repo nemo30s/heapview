@@ -18,9 +18,11 @@ import type { TraceEvent } from "@heapview/trace";
 import type { CostTable, Counter, Operation, TopicVisual } from "../../types";
 
 /**
- * Draws the trace of content/ds/hash-set/examples/basic.cpp: `call` constructs the set, `alloc`
- * its bucket array, then each insert is a `hash`, a `compare` per key in the bucket, an `alloc` of
- * the node and a `link`; a rehash in between is `rehash`, `alloc`, a `link` per node and `free`.
+ * Draws the trace of content/ds/hash-set/examples/calls.cpp running the reader's program: a `call`
+ * constructs the set and `alloc` its bucket array, then each statement is a `call` followed by its
+ * work. A lookup or an erase is a `hash` and a `compare` per key in the bucket; an insert adds an
+ * `alloc` of the node and a `link`; an erase that finds its key an `unlink` and a `free`; a rehash
+ * is `rehash`, `alloc`, a `link` per node and `free`.
  */
 
 function int(event: TraceEvent, name: string): number {
@@ -43,7 +45,7 @@ interface HashNode {
   readonly key: number;
   /** The next node in the list, or null at its end. */
   next: number | null;
-  /** The node's bucket in the array it was last linked into; undefined until linked. */
+  /** The node's bucket in the array it was last linked into; undefined while in no list. */
   bucket: number | undefined;
 }
 
@@ -58,7 +60,7 @@ interface Table {
 
 /** The set after some events, rebuilt from the trace alone. */
 export interface HashSetState {
-  /** Every node allocated so far, in allocation order, by id. */
+  /** Every node allocated and not yet freed, in allocation order, by id. */
   readonly nodes: ReadonlyMap<number, HashNode>;
   /** _M_before_begin._M_nxt: the list's first node. */
   readonly head: number | null;
@@ -141,7 +143,10 @@ export function replay(
   for (const e of events.slice(0, step)) {
     switch (e.kind) {
       case "call":
-        tables = [{ id: 0, count: 1, generation, heads: [null] }];
+        // Only the constructor has no statement; a statement's call changes nothing by itself.
+        if (e.data["statement"] === undefined) {
+          tables = [{ id: 0, count: 1, generation, heads: [null] }];
+        }
         break;
       case "alloc": {
         const id = int(e, "block");
@@ -208,7 +213,37 @@ export function replay(
         size += 1;
         break;
       }
+      case "unlink": {
+        // _M_erase: the node before points past the node, and a bucket that started at it or
+        // after it moves to the node before.
+        const n = get(int(e, "block"));
+        const bucket = int(e, "bucket");
+        const before = int(e, "after");
+        if (nextOf(before) !== n.id || int(e, "next") !== (n.next ?? 0)) {
+          throw new RangeError(`unlink of node ${n.id} does not follow ${before}`);
+        }
+        const heads = table(current).heads;
+        const nextBucket = n.next === null ? bucket : get(n.next).bucket;
+        if (heads[bucket] === before) {
+          if (n.next === null) heads[bucket] = null;
+          else if (nextBucket !== undefined && nextBucket !== bucket) {
+            heads[nextBucket] = before;
+            heads[bucket] = null;
+          }
+        } else if (nextBucket !== undefined && nextBucket !== bucket) {
+          heads[nextBucket] = before;
+        }
+        setNext(before, n.next);
+        n.next = null;
+        n.bucket = undefined;
+        break;
+      }
       case "free":
+        if (e.data["buckets"] === undefined) {
+          nodes.delete(int(e, "block"));
+          size -= 1;
+          break;
+        }
         tables = tables.filter((t) => t.id !== int(e, "block"));
         if (rehash?.from === int(e, "block")) finish();
         break;
@@ -232,7 +267,7 @@ function chains(state: HashSetState, table: Table): number[][] {
   return out;
 }
 
-/** Nodes allocated but in no list: the one an insert is about to link. */
+/** Nodes in no list: the one an insert is about to link, or the one an erase is about to free. */
 function unlinked(state: HashSetState): number[] {
   return [...state.nodes.values()].filter((n) => n.bucket === undefined).map((n) => n.id);
 }
@@ -306,6 +341,10 @@ function roles(state: HashSetState, last: TraceEvent | undefined) {
     case "link":
       nodes.set(int(last, "block"), "changed");
       break;
+    case "unlink":
+      nodes.set(int(last, "block"), "active");
+      if (int(last, "after") !== beforeBegin) nodes.set(int(last, "after"), "changed");
+      break;
     default:
       break;
   }
@@ -343,10 +382,11 @@ function measure(events: readonly TraceEvent[]) {
       depth = Math.max(depth, ...chains(state, t).map((c) => c.length));
     }
     nodes = Math.max(nodes, state.nodes.size);
+    // An erased key is gone by the end, so every state counts.
+    for (const n of state.nodes.values()) {
+      widest = Math.max(widest, keyNode(n, "neutral", { x: 0, y: 0 }).rect.width);
+    }
   });
-  for (const n of replay(events, events.length).nodes.values()) {
-    widest = Math.max(widest, keyNode(n, "neutral", { x: 0, y: 0 }).rect.width);
-  }
   return { counts: [counts[0] ?? 0, counts[1] ?? 0] as const, depth, widest, nodes };
 }
 
@@ -606,8 +646,65 @@ export function memoryScene(events: readonly TraceEvent[], step: number): Scene 
   };
 }
 
-function values(input: string): string[] {
-  return input.split(/[\s,]+/).filter((t) => t !== "");
+/** The calls a program makes, such as `insert(42)`, as written; the parser in C++ checks them. */
+function callsIn(program: string): string[] {
+  return [...program.matchAll(/\.\s*(\w+)\s*\(\s*([^)]*?)\s*\)/g)].map((m) => `${m[1]}(${m[2]})`);
+}
+
+/** What a program does, for captions and titles: the keys when it only inserts. */
+function summary(program: string): { verb: string; what: string } {
+  const calls = callsIn(program);
+  const keys = calls.map((c) => /^insert\((.*)\)$/.exec(c)?.[1]);
+  return keys.every((k) => k !== undefined)
+    ? { verb: "inserting", what: keys.join(", ") }
+    : { verb: "running", what: calls.join(", ") };
+}
+
+/** The statement call whose work includes `events[i]`. */
+function statementOf(events: readonly TraceEvent[], i: number): TraceEvent | undefined {
+  return events
+    .slice(0, i + 1)
+    .findLast((e) => e.kind === "call" && e.data["statement"] !== undefined);
+}
+
+/** The function the latest `hash` at or before `events[i]` hashed for, such as `find`. */
+function hashedFor(events: readonly TraceEvent[], i: number): string {
+  const hash = events.slice(0, i + 1).findLast((e) => e.kind === "hash");
+  return hash === undefined ? "insert" : text(hash, "function");
+}
+
+/** What a lookup or an erase does once it knows whether the set holds the key. */
+function outcome(function_: string, found: boolean): string {
+  switch (function_) {
+    case "find":
+      return found ? "find returns an iterator to it" : "find returns s.end()";
+    case "count":
+      return `count returns ${found ? 1 : 0}`;
+    case "contains":
+      return `contains returns ${found}`;
+    default:
+      return found ? "erase unlinks its node" : "erase removes nothing and returns 0";
+  }
+}
+
+/** The caption of a statement's `call`: what the call is about to do. */
+function intro(function_: string, argument: string): string {
+  switch (function_) {
+    case "insert":
+      return `s.insert(${argument}): hash ${argument} to pick its bucket, then add it unless the set holds it already.`;
+    case "find":
+      return `s.find(${argument}): hash ${argument} to pick its bucket, then look for it there.`;
+    case "count":
+      return `s.count(${argument}): look for ${argument}; the count is 1 if it is there, else 0.`;
+    case "contains":
+      return `s.contains(${argument}): look for ${argument} and say whether it is there.`;
+    case "erase":
+      return `s.erase(${argument}): look for ${argument}, then unlink and free its node.`;
+    case "reserve":
+      return `s.reserve(${argument}): make room for ${argument} keys, so inserting them never rehashes.`;
+    default:
+      return `s.rehash(${argument}): ask for at least ${argument} buckets.`;
+  }
 }
 
 /** The hash an insert computed for `key`, from its `hash` event. */
@@ -636,8 +733,17 @@ export function caption(events: readonly TraceEvent[], i: number): string {
   const bytes = sizes(events);
   const currentTable = before.tables.find((t) => t.id === before.current);
   switch (e.kind) {
-    case "call":
-      return `s is constructed: ${bytes.header} bytes on the stack, with one bucket inside the object and no heap memory yet.`;
+    case "call": {
+      if (e.data["statement"] === undefined) {
+        return `s is constructed: ${bytes.header} bytes on the stack, with one bucket inside the object and no heap memory yet.`;
+      }
+      const said = intro(text(e, "function"), String(int(e, "argument")));
+      const next = events[i + 1];
+      // Only rehash and reserve can do nothing: when the count they need is the one s has.
+      return next === undefined || next.kind === "call"
+        ? `${said} s already has ${currentTable?.count ?? 0} buckets, the count that needs, so nothing changes.`
+        : said;
+    }
     case "alloc": {
       if (e.data["buckets"] === undefined) {
         return `Allocate a node for ${int(e, "value")}: ${int(e, "bytes")} bytes, a next pointer and the key.`;
@@ -652,25 +758,46 @@ export function caption(events: readonly TraceEvent[], i: number): string {
       const bucket = int(e, "bucket");
       const chain = currentTable === undefined ? [] : chains(before, currentTable)[bucket];
       const held = keysIn(before, chain);
-      const intro = `hash(${key}) = ${text(e, "hash")}, and ${text(e, "hash")} % ${int(e, "buckets")} = ${bucket}.`;
+      const hashed = `hash(${key}) = ${text(e, "hash")}, and ${text(e, "hash")} % ${int(e, "buckets")} = ${bucket}.`;
+      const function_ = text(e, "function");
+      if (function_ !== "insert") {
+        return held.length === 0
+          ? `${hashed} Bucket ${bucket} is empty, so ${key} is not in the set: ${outcome(function_, false)}.`
+          : `${hashed} Bucket ${bucket} holds ${list(held)}, so compare.`;
+      }
       return held.length === 0
-        ? `${intro} Bucket ${bucket} is empty, so there is nothing to compare.`
-        : `${intro} Bucket ${bucket} holds ${list(held)}: a collision, so compare.`;
+        ? `${hashed} Bucket ${bucket} is empty, so there is nothing to compare.`
+        : `${hashed} Bucket ${bucket} holds ${list(held)}: a collision, so compare.`;
     }
     case "compare": {
       const [lhs, rhs] = [int(e, "lhs"), int(e, "rhs")];
+      const function_ = hashedFor(events, i);
       if (e.data["equal"] === true) {
-        return `${lhs} == ${rhs}: ${lhs} is already in the set, so nothing is inserted.`;
+        return function_ === "insert"
+          ? `${lhs} == ${rhs}: ${lhs} is already in the set, so nothing is inserted.`
+          : `${lhs} == ${rhs}: ${lhs} is in the set, so ${outcome(function_, true)}.`;
       }
-      return events[i + 1]?.kind === "compare"
-        ? `${lhs} ≠ ${rhs}. The next node is still in this bucket, so compare again.`
-        : `${lhs} ≠ ${rhs}, and that was the last key in the bucket: ${lhs} is new.`;
+      if (events[i + 1]?.kind === "compare") {
+        return `${lhs} ≠ ${rhs}. The next node is still in this bucket, so compare again.`;
+      }
+      return function_ === "insert"
+        ? `${lhs} ≠ ${rhs}, and that was the last key in the bucket: ${lhs} is new.`
+        : `${lhs} ≠ ${rhs}, and that was the last key in the bucket: ${lhs} is not in the set, so ${outcome(function_, false)}.`;
     }
     case "rehash": {
       const previous = int(e, "previous");
       const buckets = int(e, "buckets");
       if (previous === 1) {
         return `s still has only its built-in bucket, so the first insert rehashes to ${buckets} buckets.`;
+      }
+      const call = statementOf(events, i);
+      const asked = call === undefined ? undefined : text(call, "function");
+      if (call !== undefined && (asked === "rehash" || asked === "reserve")) {
+        const n = int(call, "argument");
+        const needed = Math.max(before.size + 1, n);
+        const same =
+          asked === "reserve" ? `With max_load_factor 1, reserve(${n}) is rehash(${n}): s` : "s";
+        return `${same} needs at least max(${before.size} + 1, ${n}) = ${needed} buckets: rehash from ${previous} to ${buckets}, the first count in libstdc++'s prime list that is at least ${needed}.`;
       }
       return `${before.size + 1} keys in ${previous} buckets would pass max_load_factor 1: rehash to ${buckets} buckets, the first prime at least twice ${previous}.`;
     }
@@ -697,8 +824,26 @@ export function caption(events: readonly TraceEvent[], i: number): string {
         ? `Link ${key}. With ${count} buckets, ${hashOf(events, i, key)} % ${count} = ${bucket}, so ${where}.`
         : `Link ${key}: ${where}.`;
     }
-    case "free":
+    case "unlink": {
+      const key = (id: number) => before.nodes.get(id)?.key ?? 0;
+      const id = int(e, "block");
+      const bucket = int(e, "bucket");
+      const after = int(e, "after");
+      const next = int(e, "next");
+      const from = after === beforeBegin ? "the start of the list" : `${key(after)}'s next pointer`;
+      const to = next === 0 ? "null, the end of the list" : key(next);
+      const emptied = replay(events, i + 1).tables.find((t) => t.id === before.current)?.heads[
+        bucket
+      ];
+      return `Unlink ${key(id)}: ${from} now skips it and points to ${to}.${emptied === null ? ` Bucket ${bucket} is empty now.` : ""}`;
+    }
+    case "free": {
+      if (e.data["buckets"] === undefined) {
+        const left = before.size - 1;
+        return `Free the node that held ${int(e, "value")} (${int(e, "bytes")} bytes). s holds ${left} key${left === 1 ? "" : "s"}, and its ${currentTable?.count ?? 0} buckets stay: erase never shrinks the array.`;
+      }
       return `Free the old array (${int(e, "bytes")} bytes). Every key is in its new bucket, and s now uses the new array.`;
+    }
     default:
       throw new TypeError(`the hash set example does not emit ${e.kind} events`);
   }
@@ -710,6 +855,7 @@ function relinks(events: readonly TraceEvent[]): boolean[] {
   let remaining = 0;
   return events.map((e) => {
     if (e.kind === "rehash") remaining = linked;
+    if (e.kind === "unlink") linked -= 1;
     if (e.kind !== "link") return false;
     if (remaining > 0) {
       remaining -= 1;
@@ -721,19 +867,19 @@ function relinks(events: readonly TraceEvent[]): boolean[] {
 }
 
 /**
- * The constructor, then one insert per key: each insert starts by hashing its key, and a rehash
+ * The constructor, then one operation per statement, from its `call` to the next: a rehash
  * belongs to the insert that triggered it.
  */
 export function operations(events: readonly TraceEvent[]): Operation[] {
   const starts = events.flatMap((e, i) => {
-    if (e.kind === "call") return [{ name: "s(5)", first: i + 1 }];
-    if (e.kind === "hash") return [{ name: `insert(${int(e, "key")})`, first: i + 1 }];
-    return [];
+    if (e.kind !== "call") return [];
+    if (e.data["statement"] === undefined) return [{ name: "s(5)", first: i + 1 }];
+    return [{ name: `${text(e, "function")}(${int(e, "argument")})`, first: i + 1 }];
   });
   return starts.map((s, j) => ({ ...s, last: (starts[j + 1]?.first ?? events.length + 1) - 1 }));
 }
 
-/** Per operation, the constructor and then each insert, the work done up to `step`. */
+/** Per operation, the constructor and then each statement, the work done up to `step`. */
 export function cost(events: readonly TraceEvent[], step: number): CostTable {
   const relink = relinks(events);
   const rows = operations(events)
@@ -777,29 +923,65 @@ export function counters(events: readonly TraceEvent[], step: number): readonly 
   ];
 }
 
-/** The hash set topic's visual: Picture, Memory and Cost views of inserting keys. */
+const program = (calls: string) =>
+  calls
+    .split(" ")
+    .map((c) => `s.${c};`)
+    .join(" ");
+
+/** The hash set topic's visual: Picture, Memory and Cost views of a program's calls. */
 export const visual: TopicVisual = {
-  entry: "hv_hash_set_insert",
-  defaultInput: "42, 7, 19, 3, 12, 30",
+  entry: "hv_hash_set_calls",
+  defaultInput: program("insert(42) insert(7) insert(19) insert(3) insert(12) insert(30)"),
   source: "content/ds/hash-set/impl.hpp",
   views: [
     { id: "concept", label: "Picture" },
     { id: "memory", label: "Memory" },
     { id: "cost", label: "Cost" },
   ],
-  startCaption: (input) =>
-    `Insert ${values(input).join(", ")} into std::unordered_set<int> s(5), made with a hint of 5 buckets.`,
+  startCaption: (input) => {
+    const { verb, what } = summary(input);
+    return verb === "inserting"
+      ? `Insert ${what} into std::unordered_set<int> s(5), made with a hint of 5 buckets.`
+      : `Run ${what} on std::unordered_set<int> s(5), made with a hint of 5 buckets.`;
+  },
   caption,
   presets: [
-    { label: "Collision and rehash", input: "42, 7, 19, 3, 12, 30" },
-    { label: "Everything in one bucket", input: "0, 5, 10, 15, 20" },
-    { label: "Grow twice", input: "1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12" },
-    { label: "A duplicate", input: "8, 3, 8" },
+    {
+      label: "Collision and rehash",
+      input: program("insert(42) insert(7) insert(19) insert(3) insert(12) insert(30)"),
+    },
+    {
+      label: "Everything in one bucket",
+      input: program("insert(0) insert(5) insert(10) insert(15) insert(20)"),
+    },
+    {
+      label: "Grow twice",
+      input: program(Array.from({ length: 12 }, (_, k) => `insert(${k + 1})`).join(" ")),
+    },
+    { label: "A duplicate", input: program("insert(8) insert(3) insert(8)") },
+    // Three keys share bucket 2, so find walks the chain and erase unlinks from its end.
+    {
+      label: "Find and erase",
+      input: program("insert(42) insert(7) insert(12) find(7) erase(42) contains(42)"),
+    },
   ],
-  // A comparison only happens when a key's bucket already holds keys: a collision.
+  // An insert compares only when its bucket already holds keys: a collision.
   moment: (events, i) => {
-    const kind = events[i]?.kind;
-    return kind === "compare" ? "collision" : kind === "rehash" ? "grow" : undefined;
+    const e = events[i];
+    switch (e?.kind) {
+      case "compare": {
+        const function_ = hashedFor(events, i);
+        if (function_ === "insert") return "collision";
+        return e.data["equal"] === true && function_ !== "erase" ? "found" : undefined;
+      }
+      case "unlink":
+        return "erase";
+      case "rehash":
+        return int(e, "buckets") > int(e, "previous") ? "grow" : "shrink";
+      default:
+        return undefined;
+    }
   },
   operations,
   statement: (name) => (name === "s(5)" ? "std::unordered_set<int> s(5);" : `s.${name};`),
@@ -807,10 +989,10 @@ export const visual: TopicVisual = {
   scene: (view, events, step) =>
     view === "memory" ? memoryScene(events, step) : conceptScene(events, step),
   title: (view, input) => {
-    const keys = values(input).join(", ");
+    const { verb, what } = summary(input);
     if (view === "cost")
-      return `Cost of each operation on std::unordered_set<int> s(5) inserting ${keys}`;
-    return `${view === "memory" ? "Memory view" : "Picture view"} of std::unordered_set<int> after inserting ${keys}`;
+      return `Cost of each operation on std::unordered_set<int> s(5) ${verb} ${what}`;
+    return `${view === "memory" ? "Memory view" : "Picture view"} of std::unordered_set<int> after ${verb} ${what}`;
   },
   counters,
   cost,
