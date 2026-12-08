@@ -113,6 +113,10 @@
                   "bucket": {
                     "type": "integer",
                     "minimum": 0
+                  },
+                  "function": {
+                    "description": "The public call that hashed the key, such as insert, find or erase. Added with the call editor.",
+                    "type": "string"
                   }
                 }
               }
@@ -140,6 +144,41 @@
                     "description": "Identifies the block within the run, from 1.",
                     "type": "integer",
                     "minimum": 1
+                  }
+                }
+              }
+            }
+          }
+        },
+        {
+          "description": "unlink names the hash set node taken out of the list, the node it followed (after, 0 for the list head) and the node that follows in its place (next, 0 for none). Added with the call editor.",
+          "if": {
+            "type": "object",
+            "properties": {
+              "kind": {
+                "enum": ["unlink"]
+              }
+            }
+          },
+          "then": {
+            "type": "object",
+            "properties": {
+              "data": {
+                "type": "object",
+                "required": ["block", "after", "next"],
+                "properties": {
+                  "block": {
+                    "description": "Identifies the block within the run, from 1.",
+                    "type": "integer",
+                    "minimum": 1
+                  },
+                  "after": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "next": {
+                    "type": "integer",
+                    "minimum": 0
                   }
                 }
               }
@@ -186,6 +225,7 @@
         "hash",
         "compare",
         "link",
+        "unlink",
         "rehash",
         "copy",
         "move",

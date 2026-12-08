@@ -11,6 +11,7 @@
 #include <cstdlib>
 #include <filesystem>
 #include <fstream>
+#include <optional>
 #include <source_location>
 #include <sstream>
 #include <string>
@@ -123,6 +124,42 @@ TEST_CASE("rehash and reserve pick the same bucket counts as std::unordered_set"
     }
 }
 
+TEST_CASE("erase, find, count and contains agree with std::unordered_set at every step") {
+#if !defined(__GLIBCXX__)
+    SKIP("hv::unordered_set models libstdc++; this build uses another standard library");
+#endif
+    std::unordered_set<int> real;
+    hv::unordered_set<int> model;
+    const auto keys = mixed_keys(4000, 300);
+    for (std::size_t i = 0; i < keys.size(); ++i) {
+        const int key = keys[i];
+        CAPTURE(i, key);
+        if (i % 4 < 2) {
+            REQUIRE(model.insert(key) == real.insert(key).second);
+        } else if (i % 4 == 2) {
+            REQUIRE(model.erase(key) == real.erase(key));
+        } else {
+            const auto found = real.find(key);
+            REQUIRE(model.find(key) ==
+                    (found == real.end() ? std::nullopt : std::optional{*found}));
+            REQUIRE(model.count(key) == real.count(key));
+            REQUIRE(model.contains(key) == real.contains(key));
+        }
+        require_same(model, real);
+    }
+    // Emptying it in iteration order erases every bucket's first node in turn.
+    for (const int key : std::vector(real.begin(), real.end())) {
+        REQUIRE(model.erase(key) == real.erase(key));
+        require_same(model, real);
+    }
+    REQUIRE(model.size() == 0);
+    for (const int key : keys) {
+        model.insert(key);
+        real.insert(key);
+    }
+    require_same(model, real);
+}
+
 TEST_CASE("an insert hashes, compares along its bucket, allocates, then links") {
     const hv::trace::session s;
     hv::unordered_set<int> set(5);
@@ -148,13 +185,64 @@ TEST_CASE("an insert hashes, compares along its bucket, allocates, then links") 
     CHECK(s.events()[5].data == data{{"key", std::int64_t{7}},
                                      {"hash", std::string{"7"}},
                                      {"bucket", std::int64_t{2}},
-                                     {"buckets", std::int64_t{5}}});
+                                     {"buckets", std::int64_t{5}},
+                                     {"function", std::string{"insert"}}});
     // 7 joins bucket 2 at its front, after the node before bucket 2: _M_before_begin.
     CHECK(s.events()[8].data == data{{"block", std::int64_t{3}},
                                      {"bucket", std::int64_t{2}},
                                      {"after", std::int64_t{0}}});
     CHECK(s.events()[11].data ==
           data{{"lhs", std::int64_t{42}}, {"rhs", std::int64_t{42}}, {"equal", true}});
+}
+
+TEST_CASE("an erase hashes, compares along its bucket, unlinks, then frees the node") {
+    const hv::trace::session s;
+    hv::unordered_set<int> set(5);
+    set.insert(42);
+    set.insert(7);
+    set.insert(3); // the list is 3, 7, 42; bucket 2 starts after 3
+    const auto before = s.events().size();
+    CHECK(set.erase(42) == 1);
+    CHECK(set.erase(9) == 0); // bucket 4 is empty: a hash and nothing else
+    CHECK(set.erase(3) == 1);
+    CHECK(set.elements() == std::vector{7});
+    using namespace std::string_view_literals;
+    const auto all = kinds(s);
+    CHECK(std::vector(all.begin() + static_cast<std::ptrdiff_t>(before), all.end()) ==
+          std::vector{"hash"sv, "compare"sv, "compare"sv, "unlink"sv, "free"sv, // 42
+                      "hash"sv,                                                 // 9
+                      "hash"sv, "compare"sv, "unlink"sv, "free"sv});            // 3
+    using data = std::vector<std::pair<std::string, hv::trace::value>>;
+    const auto& e = s.events();
+    CHECK(e[before].data[4] ==
+          std::pair<std::string, hv::trace::value>{"function", std::string{"erase"}});
+    // Blocks: 1 the buckets, 2 node 42, 3 node 7, 4 node 3. 42 was last, after 7.
+    CHECK(e[before + 3].data == data{{"block", std::int64_t{2}},
+                                     {"bucket", std::int64_t{2}},
+                                     {"after", std::int64_t{3}},
+                                     {"next", std::int64_t{0}}});
+    CHECK(e[before + 4].data == data{{"block", std::int64_t{2}},
+                                     {"value", std::int64_t{42}},
+                                     {"bytes", std::int64_t{16}}});
+    // 3 was first in the list and alone in bucket 3, so bucket 2 now starts at the list head.
+    CHECK(e[before + 8].data == data{{"block", std::int64_t{4}},
+                                     {"bucket", std::int64_t{3}},
+                                     {"after", std::int64_t{0}},
+                                     {"next", std::int64_t{3}}});
+    set.insert(2); // bucket 2's head must be the list head again: 2 goes in front of 7
+    CHECK(set.elements() == std::vector{2, 7});
+}
+
+TEST_CASE("a lookup in an empty set still hashes the key, as _M_locate does for int") {
+    const hv::trace::session s;
+    hv::unordered_set<int> set;
+    CHECK_FALSE(set.find(5));
+    CHECK(set.count(5) == 0);
+    CHECK_FALSE(set.contains(5));
+    using namespace std::string_view_literals;
+    CHECK(kinds(s) == std::vector{"call"sv, "hash"sv, "hash"sv, "hash"sv});
+    CHECK(s.events()[2].data[4] ==
+          std::pair<std::string, hv::trace::value>{"function", std::string{"count"}});
 }
 
 TEST_CASE("a hash of a negative key is its 64-bit two's complement, written as a string") {
