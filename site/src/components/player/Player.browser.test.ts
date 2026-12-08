@@ -204,3 +204,79 @@ describe("player card", () => {
     await expect.element(page.elementLocator(player)).toMatchScreenshot(`player-${name}`);
   });
 });
+
+describe("sound", () => {
+  // Records the notes started instead of making any noise.
+  function fakeAudio() {
+    const played: number[] = [];
+    const contexts = vi.fn();
+    const param = () => ({
+      value: 0,
+      setValueAtTime() {},
+      linearRampToValueAtTime() {},
+      exponentialRampToValueAtTime() {},
+    });
+    vi.stubGlobal(
+      "AudioContext",
+      class {
+        currentTime = 0;
+        destination = {};
+        constructor() {
+          contexts();
+        }
+        createOscillator() {
+          const oscillator = {
+            frequency: param(),
+            connect: (next: unknown) => next,
+            start: () => played.push(oscillator.frequency.value),
+            stop() {},
+          };
+          return oscillator;
+        }
+        createGain() {
+          return { gain: param(), connect: (next: unknown) => next };
+        }
+      },
+    );
+    return { played, contexts };
+  }
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    localStorage.removeItem("heapview-sound");
+  });
+
+  it("stays off, and makes no audio at all, until the reader turns it on", async () => {
+    const { played, contexts } = fakeAudio();
+    const { screen } = await open();
+    const toggle = screen.getByRole("button", { name: "Sound" });
+    await expect.element(toggle).toHaveAttribute("aria-pressed", "false");
+    await userEvent.keyboard("{ArrowRight}");
+    expect(contexts).not.toHaveBeenCalled();
+    expect(played).toEqual([]);
+  });
+
+  it("plays one soft note per step forward once on, and remembers the choice", async () => {
+    const { played } = fakeAudio();
+    const { screen } = await open();
+    const toggle = screen.getByRole("button", { name: "Sound" });
+    await toggle.click();
+    await expect.element(toggle).toHaveAttribute("aria-pressed", "true");
+    expect(localStorage.getItem("heapview-sound")).toBe("on");
+    await userEvent.keyboard("{ArrowRight}");
+    expect(played).toEqual([293.66]);
+    await userEvent.keyboard("{Home}{End}{ArrowLeft}");
+    expect(played).toHaveLength(1);
+    await toggle.click();
+    expect(localStorage.getItem("heapview-sound")).toBe("off");
+  });
+
+  it("comes back on after a reload when the reader left it on", async () => {
+    fakeAudio();
+    localStorage.setItem("heapview-sound", "on");
+    const { screen } = await open();
+    await expect
+      .element(screen.getByRole("button", { name: "Sound" }))
+      .toHaveAttribute("aria-pressed", "true");
+  });
+});
