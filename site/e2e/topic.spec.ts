@@ -28,7 +28,7 @@ for (const topic of ["vector", "hash-set"]) {
     test(`/ds/${topic}/ looks the same in the ${scheme} theme`, async ({ page }) => {
       await page.emulateMedia({ colorScheme: scheme, reducedMotion: "reduce" });
       await page.setViewportSize({ width: 1280, height: 900 });
-      await open(page, `ds/${topic}/?step=${topic === "vector" ? 8 : 10}`);
+      await open(page, `ds/${topic}/?step=10`);
       await measureCode(page);
       await expect(page).toHaveScreenshot(`${topic}-${scheme}.png`, { fullPage: true });
     });

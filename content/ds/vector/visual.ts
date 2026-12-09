@@ -15,8 +15,12 @@ import type { TraceEvent } from "@heapview/trace";
 import type { Operation, TopicVisual } from "../../types";
 
 /**
- * Draws the trace of content/ds/vector/examples/basic.cpp: `call` constructs the vector, then each
- * push_back is a `write`, or a reallocation: `alloc`, `write`, a `move` per element, `free`, `link`.
+ * Draws the trace of content/ds/vector/examples/calls.cpp running the reader's program: a `call`
+ * constructs the vector, then each statement is a `call` followed by its work. A push_back is a
+ * `write`, or a reallocation: `alloc`, `write`, a `move` per element, `free`, `link`. reserve
+ * reallocates without the write; resize writes zeros, reallocating first if they do not fit, or
+ * `pop`s from the end; pop_back and clear are a `pop`; shrink_to_fit is `alloc`, the `move`s,
+ * `link`, then the `free` of the old block.
  */
 
 interface Block {
@@ -29,7 +33,7 @@ interface Block {
 export interface VectorState {
   /** Live blocks in the order they were allocated. */
   readonly blocks: readonly Block[];
-  /** The block the header points at, once linked. */
+  /** The block the header points at, once linked; undefined again once that block is freed. */
   readonly current: number | undefined;
   readonly size: number;
 }
@@ -75,7 +79,20 @@ export function replay(events: readonly TraceEvent[], step: number): VectorState
         break;
       case "free":
         blocks.delete(int(e, "block"));
+        // A reallocation frees the current block too, but the link to the new one follows. Only
+        // shrink_to_fit of an empty vector frees its only block and leaves it with none.
+        if (int(e, "block") === current && blocks.size === 0) {
+          current = undefined;
+          size = 0;
+        }
         break;
+      case "pop": {
+        // _M_finish moves back: the cells after it are spare capacity again.
+        const index = int(e, "index");
+        blocks.get(int(e, "block"))?.cells.fill(undefined, index, index + int(e, "count"));
+        size = index;
+        break;
+      }
       case "link":
         current = int(e, "block");
         size = int(e, "size");
@@ -96,6 +113,11 @@ function roles(last: TraceEvent | undefined): {
   header: Role;
 } {
   const cells = new Map<string, Role>();
+  if (last?.kind === "pop") {
+    for (let i = int(last, "index"); i < int(last, "index") + int(last, "count"); i++) {
+      cells.set(cellKey(int(last, "block"), i), "changed");
+    }
+  }
   if (last?.kind === "write") cells.set(cellKey(int(last, "block"), int(last, "index")), "changed");
   if (last?.kind === "move") {
     cells.set(cellKey(int(last, "from_block"), int(last, "index")), "active");
@@ -104,7 +126,8 @@ function roles(last: TraceEvent | undefined): {
   return {
     cells,
     block: last?.kind === "alloc" ? int(last, "block") : undefined,
-    header: last?.kind === "call" || last?.kind === "link" ? "active" : "neutral",
+    header:
+      last?.kind === "call" || last?.kind === "link" || last?.kind === "pop" ? "active" : "neutral",
   };
 }
 
@@ -204,7 +227,7 @@ export function conceptScene(events: readonly TraceEvent[], step: number): Scene
               `block${block.id}`,
               block.id === state.current
                 ? `v: size ${state.size}, capacity ${block.capacity}`
-                : `new block: capacity ${block.capacity}`,
+                : `${state.current === undefined || block.id > state.current ? "new" : "old"} block: capacity ${block.capacity}`,
               row,
             ),
           ),
@@ -261,7 +284,9 @@ export function memoryScene(events: readonly TraceEvent[], step: number): Scene 
     ),
   );
   const current = placed.find((p) => p.block.id === state.current);
-  const role: Role = last?.kind === "link" ? "active" : "neutral";
+  // A link moves all three pointers; a pop moves only _M_finish.
+  const moved = (i: number): Role =>
+    last?.kind === "link" || (last?.kind === "pop" && i === 1) ? "active" : "neutral";
   const fields = header.fields;
   const targets =
     current === undefined
@@ -284,55 +309,124 @@ export function memoryScene(events: readonly TraceEvent[], step: number): Scene 
               ["start", "finish", "end"][i] ?? "",
               { x: slot.x + slot.width / 2, y: slot.y + slot.height / 2 },
               target,
-              role,
+              moved(i),
             ),
           ];
     }),
   };
 }
 
-function values(input: string): string[] {
-  return input.split(/[\s,]+/).filter((t) => t !== "");
+/** The calls a program makes, such as `push_back(3)`, as written; the parser in C++ checks them. */
+function callsIn(program: string): string[] {
+  return [...program.matchAll(/\.\s*(\w+)\s*\(\s*([^)]*?)\s*\)/g)].map((m) => `${m[1]}(${m[2]})`);
 }
 
-/**
- * The constructor, then one push_back per value. A push_back starts by allocating a bigger block
- * when the vector is full, or else by writing the value into spare capacity; either way it writes
- * the value it was called with.
- */
+/** What a program does, for captions and titles: the values when it only pushes. */
+function summary(program: string): { verb: string; what: string } {
+  const calls = callsIn(program);
+  const values = calls.map((c) => /^push_back\((.*)\)$/.exec(c)?.[1]);
+  return values.every((v) => v !== undefined)
+    ? { verb: "pushing", what: values.join(", ") }
+    : { verb: "running", what: calls.join(", ") };
+}
+
+/** The statement call whose work includes `events[i]`. */
+function statementOf(events: readonly TraceEvent[], i: number): TraceEvent | undefined {
+  return events
+    .slice(0, i + 1)
+    .findLast((e) => e.kind === "call" && e.data["statement"] !== undefined);
+}
+
+/** The member function the statement running at `events[i]` calls, such as `resize`. */
+function functionAt(events: readonly TraceEvent[], i: number): string | undefined {
+  const call = statementOf(events, i);
+  const name = call?.data["function"];
+  return typeof name === "string" ? name : undefined;
+}
+
+/** The constructor, then one operation per statement, from its `call` to the next. */
 export function operations(events: readonly TraceEvent[]): Operation[] {
   const starts = events.flatMap((e, i) => {
-    if (e.kind === "call") return [{ first: i + 1 }];
-    const begins = e.kind === "alloc" || (e.kind === "write" && events[i - 1]?.kind !== "alloc");
-    return begins ? [{ first: i + 1 }] : [];
+    if (e.kind !== "call") return [];
+    if (e.data["statement"] === undefined) return [{ name: "v", first: i + 1 }];
+    const argument = e.data["argument"];
+    return [{ name: `${String(e.data["function"])}(${argument ?? ""})`, first: i + 1 }];
   });
-  return starts.map((s, j) => {
-    const last = (starts[j + 1]?.first ?? events.length + 1) - 1;
-    const written = events.slice(s.first - 1, last).find((e) => e.kind === "write");
-    const name = written === undefined ? "v" : `push_back(${int(written, "value")})`;
-    return { name, first: s.first, last };
-  });
+  return starts.map((s, j) => ({ ...s, last: (starts[j + 1]?.first ?? events.length + 1) - 1 }));
 }
 
-/** The vector topic's visual: Picture and Memory views of push_back. */
+/** The caption of a statement's `call`, and why nothing follows it when nothing does. */
+function intro(function_: string, argument: unknown, state: VectorState, idle: boolean): string {
+  const capacity = state.blocks.find((b) => b.id === state.current)?.capacity ?? 0;
+  switch (function_) {
+    case "push_back":
+      return `v.push_back(${argument}): add ${argument} at the end.`;
+    case "pop_back":
+      return "v.pop_back(): remove the last element.";
+    case "reserve":
+      return `v.reserve(${argument}): make room for ${argument} elements without changing the size.${idle ? ` v already has capacity ${capacity}, so nothing changes.` : ""}`;
+    case "resize":
+      return `v.resize(${argument}): make the size ${argument}, adding zeros at the end or removing elements from it.${idle ? ` v already has size ${argument}, so nothing changes.` : ""}`;
+    case "clear":
+      return `v.clear(): remove every element and keep the block.${idle ? " v is already empty, so nothing changes." : ""}`;
+    default:
+      return `v.shrink_to_fit(): give back the spare capacity. libstdc++ copies the elements into a block of exactly the size.${idle ? " v has no spare capacity, so nothing changes." : ""}`;
+  }
+}
+
+const program = (calls: string) =>
+  calls
+    .split(" ")
+    .map((c) => `v.${c};`)
+    .join(" ");
+
+/** The vector topic's visual: Picture and Memory views of a program's calls. */
 export const visual: TopicVisual = {
-  entry: "hv_vector_push_back",
-  defaultInput: "3, 1, 4, 1, 5",
+  entry: "hv_vector_calls",
+  defaultInput: program("push_back(3) push_back(1) push_back(4) push_back(1) push_back(5)"),
   source: "content/ds/vector/impl.hpp",
   views: [
     { id: "concept", label: "Picture" },
     { id: "memory", label: "Memory" },
   ],
-  startCaption: (input) => `Push ${values(input).join(", ")} onto an empty std::vector<int> v.`,
+  startCaption: (input) => {
+    const { verb, what } = summary(input);
+    return verb === "pushing"
+      ? `Push ${what} onto an empty std::vector<int> v.`
+      : `Run ${what} on an empty std::vector<int> v.`;
+  },
   caption,
   presets: [
-    { label: "Grow from empty", input: "3, 1, 4, 1, 5" },
-    { label: "Exactly full", input: "1, 2, 3, 4" },
-    { label: "Grow four times", input: "1, 2, 3, 4, 5, 6, 7, 8, 9" },
+    {
+      label: "Grow from empty",
+      input: program("push_back(3) push_back(1) push_back(4) push_back(1) push_back(5)"),
+    },
+    {
+      label: "Exactly full",
+      input: program("push_back(1) push_back(2) push_back(3) push_back(4)"),
+    },
+    {
+      label: "Grow four times",
+      input: program(Array.from({ length: 9 }, (_, k) => `push_back(${k + 1})`).join(" ")),
+    },
+    // The same five values with one allocation and no moves.
+    {
+      label: "Reserve first",
+      input: program("reserve(5) push_back(3) push_back(1) push_back(4) push_back(1) push_back(5)"),
+    },
+    // shrink_to_fit copies into an exact block, then resize(5) more than doubles it.
+    {
+      label: "Shrink and resize",
+      input: program(
+        "push_back(3) push_back(1) push_back(4) pop_back() shrink_to_fit() resize(5) clear()",
+      ),
+    },
   ],
-  // Every allocation after the first is the vector growing into a bigger block.
+  // Every allocation after the first is the vector moving to another block: a bigger one, or for
+  // shrink_to_fit a smaller one.
   moment: (events, i) => {
     if (events[i]?.kind !== "alloc") return undefined;
+    if (functionAt(events, i) === "shrink_to_fit") return "shrink";
     return events.slice(0, i).some((e) => e.kind === "alloc") ? "grow" : "allocate";
   },
   operations,
@@ -340,8 +434,10 @@ export const visual: TopicVisual = {
   call: "push_back",
   scene: (view, events, step) =>
     view === "memory" ? memoryScene(events, step) : conceptScene(events, step),
-  title: (view, input) =>
-    `${view === "memory" ? "Memory view" : "Picture view"} of std::vector<int> after pushing ${values(input).join(", ")}`,
+  title: (view, input) => {
+    const { verb, what } = summary(input);
+    return `${view === "memory" ? "Memory view" : "Picture view"} of std::vector<int> after ${verb} ${what}`;
+  },
 };
 
 /** The caption of the step that ends with `events[i]`. */
@@ -350,10 +446,36 @@ export function caption(events: readonly TraceEvent[], i: number): string {
   if (e === undefined) throw new RangeError(`no event ${i}`);
   const before = replay(events, i);
   const bytes = sizes(events);
+  const function_ = functionAt(events, i);
+  const room = before.blocks.find((b) => b.id === before.current)?.capacity ?? 0;
   switch (e.kind) {
-    case "call":
-      return `v is constructed: ${bytes.header} bytes on the stack, three null pointers, no heap block yet.`;
+    case "call": {
+      if (e.data["statement"] === undefined) {
+        return `v is constructed: ${bytes.header} bytes on the stack, three null pointers, no heap block yet.`;
+      }
+      const next = events[i + 1];
+      return intro(
+        String(e.data["function"]),
+        e.data["argument"],
+        before,
+        next === undefined || next.kind === "call",
+      );
+    }
     case "alloc": {
+      const block = `block ${int(e, "block")} with capacity ${int(e, "capacity")} (${int(e, "bytes")} bytes)`;
+      const n = statementOf(events, i)?.data["argument"];
+      if (function_ === "reserve") {
+        return before.current === undefined
+          ? `reserve(${n}) allocates ${block}.`
+          : `Capacity ${room} is less than ${n}, so reserve(${n}) allocates ${block}.`;
+      }
+      if (function_ === "resize" && typeof n === "number") {
+        const added = n - before.size;
+        return `${n} elements do not fit in capacity ${room}, so resize(${n}) allocates ${block}: the size plus the larger of the size and the ${added} added, ${before.size} + ${Math.max(before.size, added)}.`;
+      }
+      if (function_ === "shrink_to_fit") {
+        return `shrink_to_fit() allocates ${block}: exactly the size, ${before.size}.`;
+      }
       const capacity = int(e, "capacity");
       const pushed =
         events[i + 1]?.kind === "write" ? int(events[i + 1] as TraceEvent, "value") : undefined;
@@ -372,14 +494,32 @@ export function caption(events: readonly TraceEvent[], i: number): string {
     case "write": {
       const value = int(e, "value");
       const index = int(e, "index");
+      if (function_ === "resize") {
+        return int(e, "block") === before.current
+          ? `Room to spare: write ${value} at index ${index}, a value-initialised int. No allocation, no copy.`
+          : `Write ${value} at index ${index} of block ${int(e, "block")} first, before the old elements move.`;
+      }
       return int(e, "block") === before.current
         ? `Room to spare: write ${value} at index ${index}. No allocation, no copy.`
         : `Construct ${value} at index ${index} of block ${int(e, "block")} first, before the old elements move.`;
     }
     case "move":
       return `Move ${int(e, "value")} from block ${int(e, "from_block")} to index ${int(e, "index")} of block ${int(e, "to_block")}.`;
-    case "free":
-      return `Free block ${int(e, "block")} (${int(e, "bytes")} bytes). Pointers into it are now dangling.`;
+    case "free": {
+      const freed = `Free block ${int(e, "block")} (${int(e, "bytes")} bytes). Pointers into it are now dangling.`;
+      return int(e, "block") === before.current && before.blocks.length === 1
+        ? `${freed} v has no block now: size 0, capacity 0.`
+        : freed;
+    }
+    case "pop": {
+      const index = int(e, "index");
+      const count = int(e, "count");
+      const kept = `the size drops to ${index}, and the capacity stays ${room}. Nothing is freed.`;
+      if (function_ === "pop_back") return `Remove ${int(e, "value")} at index ${index}: ${kept}`;
+      const call =
+        function_ === "clear" ? "clear()" : `resize(${statementOf(events, i)?.data["argument"]})`;
+      return `${call} removes ${count} element${count === 1 ? "" : "s"} in one step, since an int needs no destructor: ${kept}`;
+    }
     case "link":
       return `v now points at block ${int(e, "block")}: size ${int(e, "size")}, capacity ${int(e, "capacity")}.`;
     default:

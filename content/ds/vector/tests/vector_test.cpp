@@ -1,10 +1,10 @@
-#include "content/ds/vector/examples/basic.hpp"
 #include "content/ds/vector/examples/calls.hpp"
 #include "content/ds/vector/impl.hpp"
 
 #include <hv/trace.hpp>
 
 #include <catch2/catch_test_macros.hpp>
+#include <catch2/generators/catch_generators.hpp>
 
 #include <algorithm>
 #include <array>
@@ -275,16 +275,28 @@ TEST_CASE("typed calls run on the model, and pop_back on an empty vector stops t
                            .where = {.from = 30, .to = 42}});
 }
 
-TEST_CASE("the basic example's trace matches its snapshot") {
+// The programs the page draws, as in visual.ts, each checked against a snapshot that the visual's
+// tests replay. After an intended change to the events, rerun with HV_UPDATE_SNAPSHOTS=1 and
+// explain the snapshot diff in the pull request.
+TEST_CASE("the page's programs match their snapshots") {
+    struct example {
+        std::string_view program;
+        std::string_view file;
+    };
+    // The default program grows from empty four times. The second shrinks to fit, then resizes
+    // past twice the size, then clears.
+    const auto [program, file] = GENERATE(
+        example{"v.push_back(3); v.push_back(1); v.push_back(4); v.push_back(1); v.push_back(5);",
+                "basic.json"},
+        example{"v.push_back(3); v.push_back(1); v.push_back(4); v.pop_back(); v.shrink_to_fit(); "
+                "v.resize(5); v.clear();",
+                "shrink_resize.json"});
     const hv::trace::session s;
-    const std::array values{3, 1, 4, 1, 5};
-    hv::vector_examples::push_back_all(values);
+    REQUIRE_FALSE(hv::vector_examples::run_calls(program));
 
     const auto snapshot =
         std::filesystem::path{std::source_location::current().file_name()}.parent_path() /
-        "snapshots" / "basic.json";
-    // After an intended change to the events, rerun with HV_UPDATE_SNAPSHOTS=1 and explain the
-    // snapshot diff in the pull request.
+        "snapshots" / file;
     if (std::getenv("HV_UPDATE_SNAPSHOTS") != nullptr) {
         std::ofstream{snapshot} << s.json();
     }

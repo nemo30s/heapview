@@ -11,12 +11,12 @@ const trace: unknown = JSON.parse(basic);
 if (!validate(trace)) throw new Error("basic.json does not match trace.schema.json");
 const { events } = trace as Trace;
 
-// Step 13 is mid-reallocation, both blocks live and the header still on the old one; step 24 is
+// Step 16 is mid-reallocation, both blocks live and the header still on the old one; step 29 is
 // the end, one block with spare capacity.
 const frames = [
-  { view: "concept", step: 13 },
-  { view: "memory", step: 13 },
-  { view: "memory", step: 24 },
+  { view: "concept", step: 16 },
+  { view: "memory", step: 16 },
+  { view: "memory", step: 29 },
 ] as const;
 
 const themes = [

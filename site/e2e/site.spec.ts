@@ -100,7 +100,7 @@ test("a preset runs its input and marks each growth on the timeline", async ({ p
   await grow.click();
   await expect(grow).toHaveAttribute("aria-pressed", "true");
   await expect(page.getByRole("textbox", { name: "Input" })).toHaveValue(
-    "1, 2, 3, 4, 5, 6, 7, 8, 9",
+    Array.from({ length: 9 }, (_, k) => `v.push_back(${k + 1});`).join(" "),
   );
   // Nine pushes into an empty vector allocate once and grow four times: capacity 1, 2, 4, 8, 16.
   await expect(page.getByRole("button", { name: /^Jump to step \d+: grow$/ })).toHaveCount(4);
