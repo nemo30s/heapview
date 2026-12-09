@@ -1,3 +1,4 @@
+import type { TraceEvent } from "@heapview/trace";
 import { describe, expect, it } from "vitest";
 import {
   clampStep,
@@ -5,7 +6,7 @@ import {
   labelled,
   markers,
   type PlayerState,
-  programLine,
+  runningCall,
   update,
 } from "./player";
 
@@ -56,17 +57,23 @@ describe("step model", () => {
     expect([...labelled(marks, at, () => 10)]).toEqual([2, 5]);
   });
 
-  it("finds the program line of the operation a step belongs to", () => {
-    const ops = [
-      { first: 1, last: 1 },
-      { first: 2, last: 4 },
+  it("finds the statement running at a step, or the declaration while it constructs", () => {
+    const event = (kind: TraceEvent["kind"], data: TraceEvent["data"]): TraceEvent => ({
+      kind,
+      file: "f",
+      line: 1,
+      data,
+    });
+    const events = [
+      event("call", { function: "vector" }),
+      event("call", { function: "push_back", argument: 3, statement: 0, from: 0, to: 15 }),
+      event("alloc", { block: 1, capacity: 1, bytes: 4 }),
     ];
-    expect([0, 1, 2, 4, 5].map((step) => programLine(ops, step))).toEqual([
+    expect([0, 1, 2, 3].map((step) => runningCall(events, step))).toEqual([
       undefined,
-      1,
-      2,
-      2,
-      undefined,
+      "declaration",
+      { from: 0, to: 15 },
+      { from: 0, to: 15 },
     ]);
   });
 

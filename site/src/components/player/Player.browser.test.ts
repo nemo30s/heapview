@@ -138,6 +138,7 @@ describe("player card", () => {
   ];
   async function card(initialStep = 0) {
     const onview = vi.fn<(id: string) => void>();
+    const onrun = vi.fn<(text: string) => void>();
     const screen = await render(Player, {
       props: {
         events,
@@ -150,9 +151,12 @@ describe("player card", () => {
         sceneTitle: "Linear search for 8",
         source: { file, text },
         program: {
-          text: "std::vector<int> v{4, 8, 15};\nfind(v, 8);",
-          line: (step: number) => (step === 0 ? undefined : 2),
+          declaration: "std::vector<int> v{4, 8, 15};",
+          text: "find(v, 8);",
+          running: (step: number) => (step === 0 ? undefined : { from: 0, to: 11 }),
           call: "find",
+          onedit: () => {},
+          onrun,
         },
         views,
         view: "picture",
@@ -160,7 +164,7 @@ describe("player card", () => {
       },
     });
     const highlighted = () => screen.container.querySelector(".hv-current")?.textContent ?? "";
-    return { screen, onview, highlighted };
+    return { screen, onview, onrun, highlighted };
   }
 
   afterEach(() => {

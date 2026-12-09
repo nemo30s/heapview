@@ -4,7 +4,7 @@ import type { Scene } from "@heapview/render";
 import type { TraceEvent } from "@heapview/trace";
 import { onMount, type Snippet, untrack } from "svelte";
 import { runCamera } from "../../lib/camera";
-import { formatData } from "../../lib/heapview";
+import { formatData, type TextSpan } from "../../lib/heapview";
 import {
   baseInterval,
   createPlayer,
@@ -19,6 +19,7 @@ import { play, savedSound, soundKey, sounds, tone } from "../../lib/sound";
 import Figure from "../render/Figure.svelte";
 import CodeView from "./CodeView.svelte";
 import CostTable from "./CostTable.svelte";
+import ProgramEditor from "./ProgramEditor.svelte";
 
 interface Props {
   events: readonly TraceEvent[];
@@ -41,14 +42,22 @@ interface Props {
   /** The source file the events point into, shown as "Inside" the call. */
   source: { readonly file: string; readonly text: string };
   /**
-   * The reader's program, one line per operation, with the line running at a step; when given, it
-   * is the first code tab and `source` the second, named after `call`.
+   * The reader's program, editable, with what runs at a step; when given, it is the first code
+   * tab and `source` the second, named after `call`.
    */
   program?:
     | {
+        /** The declaration of the object the statements call, shown as line 1. */
+        readonly declaration: string;
+        /** The statements that ran. */
         readonly text: string;
-        readonly line: (step: number) => number | undefined;
+        readonly running: (step: number) => TextSpan | "declaration" | undefined;
         readonly call: string;
+        readonly error?:
+          | { readonly message: string; readonly at?: TextSpan | undefined }
+          | undefined;
+        readonly onedit: (text: string) => void;
+        readonly onrun: (text: string) => void;
       }
     | undefined;
   /** The ways to look at the run, shown as tabs on the picture, and the one shown. */
@@ -198,8 +207,14 @@ function onkeydown(e: KeyboardEvent) {
         </div>
       {/if}
       {#if playing !== undefined}
-        <CodeView source={playing.text} file="your program" line={playing.line(player.step)} />
-        <p class="note">The highlighted line is the one running now.</p>
+        <ProgramEditor
+          declaration={playing.declaration}
+          text={playing.text}
+          running={playing.running(player.step)}
+          error={playing.error}
+          onedit={playing.onedit}
+          onrun={playing.onrun}
+        />
       {:else}
         <CodeView source={source.text} file={source.file} {line} />
         <p class="note">The model of the library, <span class="mono">{source.file}</span>. The highlighted line made this step.</p>

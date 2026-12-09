@@ -11,8 +11,11 @@ docker run --rm --platform linux/amd64 -v "$repo":/repo:ro -v "$repo/site/src":/
   cd /work
   npm install --global --silent "$(node -p "require(\"./package.json\").packageManager")"
   pnpm install --frozen-lockfile >/dev/null
-  pnpm --filter @heapview/site exec vitest run --project browser "$@"
+  # A test that fails for another reason must not keep the new baselines from being copied back.
+  status=0
+  pnpm --filter @heapview/site exec vitest run --project browser "$@" || status=$?
   if [ "${1:-}" = --update ]; then
     cd site/src && find . -type d -name __screenshots__ -exec cp -r --parents {} /out \;
   fi
+  exit $status
 ' sh "$@"

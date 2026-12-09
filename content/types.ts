@@ -68,10 +68,10 @@ export interface TopicVisual {
    * `grow`, when it is one worth jumping to: the timeline marks it and "Next interesting" stops.
    */
   moment(events: readonly TraceEvent[], i: number): string | undefined;
-  /** The calls of the run in order, which together cover every event. */
+  /** The calls of the run in order, which together cover every event: the Cost view's rows and the story's chapters. */
   operations(events: readonly TraceEvent[]): readonly Operation[];
-  /** The line of the reader's program that makes an operation, such as `s.insert(42);`. */
-  statement(name: string): string;
+  /** The declaration of the object the program calls, such as `std::unordered_set<int> s(5);`. */
+  readonly declaration: string;
   /** The member function the "Inside" tab shows the model of, such as `insert`. */
   readonly call: string;
   /** The picture after `step` events in `view`. */

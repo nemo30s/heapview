@@ -1,11 +1,9 @@
 <script lang="ts">
 import { cpp } from "@codemirror/lang-cpp";
-import { HighlightStyle, syntaxHighlighting } from "@codemirror/language";
 import { EditorState, StateEffect, StateField } from "@codemirror/state";
 import { Decoration, type DecorationSet, EditorView, lineNumbers } from "@codemirror/view";
-import { roleCss } from "@heapview/render";
-import { tags } from "@lezer/highlight";
 import { onMount } from "svelte";
+import { codeStyle } from "./code-style";
 
 interface Props {
   /** The source file's text. */
@@ -37,20 +35,6 @@ const current = StateField.define<DecorationSet>({
   provide: (field) => EditorView.decorations.from(field),
 });
 
-// Near-monochrome, like the rest of the interface: the only colour is the highlighted line.
-const highlight = HighlightStyle.define([
-  { tag: [tags.keyword, tags.controlKeyword, tags.modifier], fontWeight: "600" },
-  { tag: tags.comment, color: "var(--ink-2)", fontStyle: "italic" },
-]);
-
-const active = roleCss("active");
-const theme = EditorView.theme({
-  "&": { fontSize: "13px", backgroundColor: "transparent", color: "var(--ink)" },
-  ".cm-scroller": { fontFamily: "var(--font-mono)", lineHeight: "1.5" },
-  ".cm-gutters": { backgroundColor: "transparent", color: "var(--ink-2)", border: "none" },
-  ".hv-current": { backgroundColor: active.fill, boxShadow: `inset 3px 0 ${active.stroke}` },
-});
-
 onMount(() => {
   host.replaceChildren();
   view = new EditorView({
@@ -64,8 +48,7 @@ onMount(() => {
         EditorView.contentAttributes.of({ "aria-label": `Source of ${file}`, tabindex: "0" }),
         lineNumbers(),
         cpp(),
-        syntaxHighlighting(highlight),
-        theme,
+        codeStyle,
         current,
       ],
     }),
