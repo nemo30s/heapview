@@ -69,7 +69,7 @@ interface EmscriptenModule {
 
 /** The precompiled examples in heapview.mjs. */
 export interface Heapview {
-  /** Calls the export `entry`, such as `hv_vector_push_back`, with string arguments. */
+  /** Calls the export `entry`, such as `hv_vector_calls`, with string arguments. */
   run(entry: string, args: readonly string[]): RunResult;
 }
 

@@ -5,12 +5,17 @@ import { validate } from "@heapview/trace/validate";
 import { describe, expect, it } from "vitest";
 import { caption, conceptScene, elementTip, memoryScene, replay, sizes, visual } from "./visual";
 
-// The trace the C++ tests snapshot: push_back of 3, 1, 4, 1, 5 (tests/snapshots/basic.json).
-const trace: unknown = JSON.parse(
-  readFileSync(new URL("tests/snapshots/basic.json", import.meta.url), "utf8"),
-);
-if (!validate(trace)) throw new Error("basic.json does not match trace.schema.json");
-const { events } = trace as Trace;
+// The traces the C++ tests snapshot from the page's programs (tests/snapshots).
+function snapshot(file: string): readonly TraceEvent[] {
+  const trace: unknown = JSON.parse(
+    readFileSync(new URL(`tests/snapshots/${file}`, import.meta.url), "utf8"),
+  );
+  if (!validate(trace)) throw new Error(`${file} does not match trace.schema.json`);
+  return (trace as Trace).events;
+}
+
+// push_back of 3, 1, 4, 1, 5: a call event before each push's work.
+const events = snapshot("basic.json");
 const changesMemory = (e: TraceEvent) => e.kind === "alloc" || e.kind === "free";
 
 describe("vector replay", () => {
@@ -19,14 +24,17 @@ describe("vector replay", () => {
   });
 
   it("keeps the old block until it is freed, and the header on it until the link", () => {
-    // Step 13: push_back(4) has allocated block 3, written 4 and moved 3 and 1, not yet freed.
-    const mid = replay(events, 13);
+    // Step 16: push_back(4) has allocated block 3, written 4 and moved 3 and 1, not yet freed.
+    const mid = replay(events, 16);
     expect(mid.blocks.map((b) => [b.id, b.cells])).toEqual([
       [2, [3, 1]],
       [3, [3, 1, 4, undefined]],
     ]);
     expect(mid).toMatchObject({ current: 2, size: 2 });
-    expect(replay(events, 15)).toMatchObject({ current: 3, size: 3 });
+    // Step 17 frees the old block: the header keeps its size until the link at step 18.
+    expect(replay(events, 17)).toMatchObject({ size: 2 });
+    expect(caption(events, 16)).toBe("Free block 2 (8 bytes). Pointers into it are now dangling.");
+    expect(replay(events, 18)).toMatchObject({ current: 3, size: 3 });
   });
 
   it("ends with every value in one block of capacity 8", () => {
@@ -40,26 +48,31 @@ describe("vector replay", () => {
 
 describe("vector captions", () => {
   it("describes every step of the snapshot in plain words", () => {
-    expect(visual.startCaption("3, 1, 4, 1, 5")).toBe(
+    expect(visual.startCaption(visual.defaultInput)).toBe(
       "Push 3, 1, 4, 1, 5 onto an empty std::vector<int> v.",
     );
     expect(events.map((_, i) => caption(events, i))).toEqual([
       "v is constructed: 24 bytes on the stack, three null pointers, no heap block yet.",
+      "v.push_back(3): add 3 at the end.",
       "push_back(3) allocates block 1 with capacity 1 (4 bytes).",
       "Construct 3 at index 0 of block 1 first, before the old elements move.",
       "v now points at block 1: size 1, capacity 1.",
+      "v.push_back(1): add 1 at the end.",
       "v is full (size 1 = capacity 1), so push_back(1) allocates block 2 with capacity 2 (8 bytes): twice the size.",
       "Construct 1 at index 1 of block 2 first, before the old elements move.",
       "Move 3 from block 1 to index 0 of block 2.",
       "Free block 1 (4 bytes). Pointers into it are now dangling.",
       "v now points at block 2: size 2, capacity 2.",
+      "v.push_back(4): add 4 at the end.",
       "v is full (size 2 = capacity 2), so push_back(4) allocates block 3 with capacity 4 (16 bytes): twice the size.",
       "Construct 4 at index 2 of block 3 first, before the old elements move.",
       "Move 3 from block 2 to index 0 of block 3.",
       "Move 1 from block 2 to index 1 of block 3.",
       "Free block 2 (8 bytes). Pointers into it are now dangling.",
       "v now points at block 3: size 3, capacity 4.",
+      "v.push_back(1): add 1 at the end.",
       "Room to spare: write 1 at index 3. No allocation, no copy.",
+      "v.push_back(5): add 5 at the end.",
       "v is full (size 4 = capacity 4), so push_back(5) allocates block 4 with capacity 8 (32 bytes): twice the size.",
       "Construct 5 at index 4 of block 4 first, before the old elements move.",
       "Move 3 from block 3 to index 0 of block 4.",
@@ -77,10 +90,10 @@ describe("vector captions", () => {
       return name === undefined ? [] : [[i + 1, name]];
     });
     expect(moments).toEqual([
-      [2, "allocate"],
-      [5, "grow"],
-      [10, "grow"],
-      [17, "grow"],
+      [3, "allocate"],
+      [7, "grow"],
+      [13, "grow"],
+      [22, "grow"],
     ]);
   });
 
@@ -96,7 +109,7 @@ describe("vector scenes", () => {
     );
 
   it("draws a move as the source active and the copy changed, the rest of the new block spare", () => {
-    expect(cells(12)).toEqual([
+    expect(cells(15)).toEqual([
       [
         ["b2-0", "value", "active", "3"],
         ["b2-1", "value", "neutral", "1"],
@@ -108,7 +121,7 @@ describe("vector scenes", () => {
         ["b3-3", "spare", "neutral", undefined],
       ],
     ]);
-    expect(conceptScene(events, 12).regions?.map((r) => r.label.text)).toEqual([
+    expect(conceptScene(events, 15).regions?.map((r) => r.label.text)).toEqual([
       "v: size 2, capacity 2",
       "new block: capacity 4",
     ]);
@@ -116,12 +129,12 @@ describe("vector scenes", () => {
 
   it("keeps a block in its slot when the block beside it is freed", () => {
     const y = (step: number) => conceptScene(events, step).rows?.map((r) => r.bounds.y);
-    const [, newBlockY] = y(13) ?? [];
-    expect(y(14)).toEqual([newBlockY]);
+    const [, newBlockY] = y(16) ?? [];
+    expect(y(17)).toEqual([newBlockY]);
   });
 
   it("shows the header's three pointers into the linked block, with sizes in bytes", () => {
-    const linked = memoryScene(events, 15);
+    const linked = memoryScene(events, 18);
     expect(linked.regions?.map((r) => r.label.text)).toEqual([
       "stack: v, 24 B",
       "heap",
@@ -167,7 +180,7 @@ describe("vector scenes", () => {
 });
 
 describe("vector operations", () => {
-  it("names the constructor and each push_back, covering every event", () => {
+  it("names the constructor and each statement, covering every event", () => {
     const ops = visual.operations(events);
     expect(ops.map((o) => o.name)).toEqual([
       "v",
@@ -202,5 +215,139 @@ describe("vector tips", () => {
 
   it("names an element by its index and value", () => {
     expect(elementTip(2, 4, 4).title).toBe("Element 2: 4");
+  });
+});
+
+// push_back 3, 1, 4; pop_back(); shrink_to_fit(); resize(5); clear().
+describe("vector pop, shrink, resize and clear", () => {
+  const run = snapshot("shrink_resize.json");
+  const from = (op: string) =>
+    visual.operations(run).find((o) => o.name === op)?.first ?? Number.NaN;
+
+  it("names each statement as the program writes it", () => {
+    expect(visual.operations(run).map((o) => o.name)).toEqual([
+      "v",
+      "push_back(3)",
+      "push_back(1)",
+      "push_back(4)",
+      "pop_back()",
+      "shrink_to_fit()",
+      "resize(5)",
+      "clear()",
+    ]);
+  });
+
+  it("describes each step in plain words", () => {
+    expect(run.map((_, i) => caption(run, i)).slice(from("pop_back()") - 1)).toEqual([
+      "v.pop_back(): remove the last element.",
+      "Remove 4 at index 2: the size drops to 2, and the capacity stays 4. Nothing is freed.",
+      "v.shrink_to_fit(): give back the spare capacity. libstdc++ copies the elements into a block of exactly the size.",
+      "shrink_to_fit() allocates block 4 with capacity 2 (8 bytes): exactly the size, 2.",
+      "Move 3 from block 3 to index 0 of block 4.",
+      "Move 1 from block 3 to index 1 of block 4.",
+      "v now points at block 4: size 2, capacity 2.",
+      "Free block 3 (16 bytes). Pointers into it are now dangling.",
+      "v.resize(5): make the size 5, adding zeros at the end or removing elements from it.",
+      "5 elements do not fit in capacity 2, so resize(5) allocates block 5 with capacity 5 (20 bytes): the size plus the larger of the size and the 3 added, 2 + 3.",
+      "Write 0 at index 2 of block 5 first, before the old elements move.",
+      "Write 0 at index 3 of block 5 first, before the old elements move.",
+      "Write 0 at index 4 of block 5 first, before the old elements move.",
+      "Move 3 from block 4 to index 0 of block 5.",
+      "Move 1 from block 4 to index 1 of block 5.",
+      "Free block 4 (8 bytes). Pointers into it are now dangling.",
+      "v now points at block 5: size 5, capacity 5.",
+      "v.clear(): remove every element and keep the block.",
+      "clear() removes 5 elements in one step, since an int needs no destructor: the size drops to 0, and the capacity stays 5. Nothing is freed.",
+    ]);
+  });
+
+  it("turns popped cells into spare capacity and moves only _M_finish", () => {
+    const step = from("pop_back()") + 1;
+    expect(replay(run, step)).toMatchObject({ current: 3, size: 2 });
+    expect(conceptScene(run, step).rows?.[0]?.cells.map((c) => [c.kind, c.role])).toEqual([
+      ["value", "neutral"],
+      ["value", "neutral"],
+      ["spare", "changed"],
+      ["spare", "neutral"],
+    ]);
+    expect(memoryScene(run, step).pointers?.map((p) => [p.key, p.role])).toEqual([
+      ["start", "neutral"],
+      ["finish", "active"],
+      ["end", "neutral"],
+    ]);
+    const cleared = replay(run, run.length);
+    expect(cleared).toMatchObject({ current: 5, size: 0 });
+    expect(cleared.blocks[0]?.cells).toEqual(Array(5).fill(undefined));
+  });
+
+  it("calls the block shrink_to_fit leaves behind the old block until it is freed", () => {
+    const linked = run.findIndex((e, i) => e.kind === "link" && i >= from("shrink_to_fit()")) + 1;
+    expect(conceptScene(run, linked).regions?.map((r) => r.label.text)).toEqual([
+      "old block: capacity 4",
+      "v: size 2, capacity 2",
+    ]);
+  });
+
+  it("marks the first allocation, each growth and the shrink", () => {
+    const moments = run.flatMap((_, i) => {
+      const name = visual.moment(run, i);
+      return name === undefined ? [] : [[i + 1, name]];
+    });
+    expect(moments).toEqual([
+      [3, "allocate"],
+      [7, "grow"],
+      [13, "grow"],
+      [22, "shrink"],
+      [28, "grow"],
+    ]);
+  });
+
+  // Hand-made from the events calls.cpp emits for one more statement at the end of a run.
+  const statement = (function_: string, argument?: number): TraceEvent => ({
+    kind: "call",
+    file: "content/ds/vector/examples/calls.cpp",
+    line: 1,
+    data: {
+      function: function_,
+      object: "v",
+      ...(argument === undefined ? {} : { argument }),
+      statement: 0,
+      from: 0,
+      to: 0,
+    },
+  });
+
+  it("leaves an emptied vector with no block after shrink_to_fit", () => {
+    const shrunk: TraceEvent[] = [
+      ...run,
+      statement("shrink_to_fit"),
+      {
+        kind: "free",
+        file: "content/ds/vector/impl.hpp",
+        line: 1,
+        data: { block: 5, capacity: 5, bytes: 20 },
+      },
+    ];
+    expect(replay(shrunk, shrunk.length)).toEqual({ blocks: [], current: undefined, size: 0 });
+    expect(caption(shrunk, shrunk.length - 1)).toBe(
+      "Free block 5 (20 bytes). Pointers into it are now dangling. v has no block now: size 0, capacity 0.",
+    );
+    expect(conceptScene(shrunk, shrunk.length).regions?.[0]?.label.text).toBe(
+      "v: size 0, capacity 0",
+    );
+  });
+
+  it("says when a call has nothing to do", () => {
+    const reserved = [...events, statement("reserve", 2)];
+    expect(caption(reserved, reserved.length - 1)).toBe(
+      "v.reserve(2): make room for 2 elements without changing the size. v already has capacity 8, so nothing changes.",
+    );
+  });
+
+  it("sums up a program that does more than push", () => {
+    const input = visual.presets.find((p) => p.label === "Shrink and resize")?.input ?? "";
+    expect(visual.startCaption(input)).toBe(
+      "Run push_back(3), push_back(1), push_back(4), pop_back(), shrink_to_fit(), resize(5), clear() on an empty std::vector<int> v.",
+    );
   });
 });

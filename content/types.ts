@@ -49,9 +49,9 @@ export interface Preset {
  * of the trace. The page owns the player; the topic only maps events to pictures and words.
  */
 export interface TopicVisual {
-  /** The WebAssembly export that runs the example on the input, such as `hv_vector_push_back`. */
+  /** The WebAssembly export that runs the example on the input, such as `hv_vector_calls`. */
   readonly entry: string;
-  /** The input the page opens with: 5 to 12 values chosen to hit the interesting case. */
+  /** The program the page opens with: 5 to 12 calls chosen to hit the interesting case. */
   readonly defaultInput: string;
   /** Repository path of the source file the events point into, shown next to the visual. */
   readonly source: string;

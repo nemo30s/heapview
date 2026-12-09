@@ -59,9 +59,13 @@ describe("story", () => {
     reach(2);
     await expect.poll(() => articles[2]?.getAttribute("aria-current")).toBe("step");
     expect(articles[0]?.getAttribute("aria-current")).toBeNull();
-    // It starts where the chapter before it stopped and steps on to the end of insert(12).
-    await expect.poll(() => caption(), { timeout: 10_000 }).toBe(run.captions[chapter?.to ?? -1]);
-  });
+    // It starts where the chapter before it stopped and steps on to the end of insert(12), one
+    // step per 700 ms: insert(19) and insert(3) come first, so allow for all of them.
+    const steps = (chapter?.to ?? 0) - (run.chapters[1]?.to ?? 0);
+    await expect
+      .poll(() => caption(), { timeout: steps * 700 + 3_000 })
+      .toBe(run.captions[chapter?.to ?? -1]);
+  }, 30_000);
 
   it("replays a chapter when its title is pressed", async () => {
     const { screen, caption } = await open();

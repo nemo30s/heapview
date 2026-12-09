@@ -1,5 +1,6 @@
 import { existsSync, readFileSync } from "node:fs";
 import { visual as hashSet } from "@heapview/content/ds/hash-set/visual";
+import { visual as vector } from "@heapview/content/ds/vector/visual";
 import { describe, expect, it } from "vitest";
 import { formatData, loadHeapview, parseTrace } from "./heapview";
 
@@ -91,14 +92,28 @@ describe("heapview.mjs", () => {
     expect(result.trace.events).toHaveLength(10_000);
   });
 
-  it.runIf(built)("runs the vector example and refuses values outside int", async () => {
-    const heapview = await loadHeapview(moduleUrl);
-    const result = heapview.run("hv_vector_push_back", ["3, 1, 4"]);
-    if (!result.ok) throw new Error(result.error);
-    expect(result.trace.events.map((e) => e.kind).filter((k) => k === "alloc")).toHaveLength(3);
-    expect(result.trace.events[0]?.file).toBe("content/ds/vector/impl.hpp");
-    expect(heapview.run("hv_vector_push_back", ["3000000000"]).ok).toBe(false);
-  });
+  it.runIf(built)(
+    "runs the vector page's programs exactly as the native snapshots record them",
+    async () => {
+      const heapview = await loadHeapview(moduleUrl);
+      const snapshot = (file: string) =>
+        JSON.parse(
+          readFileSync(
+            new URL(`../../../content/ds/vector/tests/snapshots/${file}`, import.meta.url),
+            "utf8",
+          ),
+        );
+      const run = (program: string) => {
+        const result = heapview.run(vector.entry, [program]);
+        if (!result.ok) throw new Error(result.error);
+        return result.trace;
+      };
+      expect(run(vector.defaultInput)).toEqual(snapshot("basic.json"));
+      const shrink = vector.presets.find((p) => p.label === "Shrink and resize");
+      expect(run(shrink?.input ?? "")).toEqual(snapshot("shrink_resize.json"));
+      expect(heapview.run(vector.entry, ["v.push_back(3000000000);"]).ok).toBe(false);
+    },
+  );
 
   // WebAssembly has 32-bit size_t; the model computes in 64 bits, so the trace must be the one the
   // native tests snapshot on x86-64, byte counts and hashes included.
