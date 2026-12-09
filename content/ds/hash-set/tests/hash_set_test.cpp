@@ -303,10 +303,12 @@ TEST_CASE("the page's programs match their snapshots") {
     // The default program: the sixth key makes the table rehash. Then three keys in bucket 2, so
     // find walks the chain and erase unlinks from its end.
     const auto [program, file] = GENERATE(
-        example{"s.insert(42); s.insert(7); s.insert(19); s.insert(3); s.insert(12); s.insert(30);",
+        example{"s.insert(42);\ns.insert(7);\ns.insert(19);\ns.insert(3);\ns.insert(12);\ns.insert("
+                "30);",
                 "basic.json"},
-        example{"s.insert(42); s.insert(7); s.insert(12); s.find(7); s.erase(42); s.contains(42);",
-                "find_erase.json"});
+        example{
+            "s.insert(42);\ns.insert(7);\ns.insert(12);\ns.find(7);\ns.erase(42);\ns.contains(42);",
+            "find_erase.json"});
     const hv::trace::session s;
     REQUIRE_FALSE(hv::hash_set_examples::run_calls(program));
 

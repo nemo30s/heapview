@@ -286,11 +286,13 @@ TEST_CASE("the page's programs match their snapshots") {
     // The default program grows from empty four times. The second shrinks to fit, then resizes
     // past twice the size, then clears.
     const auto [program, file] = GENERATE(
-        example{"v.push_back(3); v.push_back(1); v.push_back(4); v.push_back(1); v.push_back(5);",
-                "basic.json"},
-        example{"v.push_back(3); v.push_back(1); v.push_back(4); v.pop_back(); v.shrink_to_fit(); "
-                "v.resize(5); v.clear();",
-                "shrink_resize.json"});
+        example{
+            "v.push_back(3);\nv.push_back(1);\nv.push_back(4);\nv.push_back(1);\nv.push_back(5);",
+            "basic.json"},
+        example{
+            "v.push_back(3);\nv.push_back(1);\nv.push_back(4);\nv.pop_back();\nv.shrink_to_fit();\n"
+            "v.resize(5);\nv.clear();",
+            "shrink_resize.json"});
     const hv::trace::session s;
     REQUIRE_FALSE(hv::vector_examples::run_calls(program));
 

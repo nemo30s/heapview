@@ -927,7 +927,7 @@ const program = (calls: string) =>
   calls
     .split(" ")
     .map((c) => `s.${c};`)
-    .join(" ");
+    .join("\n");
 
 /** The hash set topic's visual: Picture, Memory and Cost views of a program's calls. */
 export const visual: TopicVisual = {
@@ -984,7 +984,7 @@ export const visual: TopicVisual = {
     }
   },
   operations,
-  statement: (name) => (name === "s(5)" ? "std::unordered_set<int> s(5);" : `s.${name};`),
+  declaration: "std::unordered_set<int> s(5);",
   call: "insert",
   scene: (view, events, step) =>
     view === "memory" ? memoryScene(events, step) : conceptScene(events, step),

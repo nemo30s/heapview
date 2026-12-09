@@ -15,11 +15,13 @@ import { expect, test } from "@playwright/test";
  * the header chips and the "Good to know" cards: 4.7 KiB then; and to 6 KiB on 7 December 2026
  * for the focus ring and cursor of shapes with byte tips: 5.1 KiB then. The WebAssembly module
  * went from 16 to 22 KiB on 8 December 2026 for the call parser and its error messages: 19.9 KiB
- * then, built with -Oz, since a run is too small for speed to matter.
+ * then, built with -Oz, since a run is too small for speed to matter. Topic page JavaScript went
+ * from 178 to 184 KiB on 9 December 2026 for the program editor, with undo and the standard
+ * editing keys from @codemirror/commands: 180.2 KiB then.
  */
 const budget = {
   index: { html: 8, css: 3, js: 24, font: 198 },
-  topic: { html: 18, css: 6, js: 178, font: 214, wasm: 22 },
+  topic: { html: 18, css: 6, js: 184, font: 214, wasm: 22 },
 } as const satisfies Record<string, Partial<Record<Kind, number>>>;
 
 type Kind = "html" | "css" | "js" | "font" | "wasm";

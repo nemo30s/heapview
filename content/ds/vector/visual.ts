@@ -378,7 +378,7 @@ const program = (calls: string) =>
   calls
     .split(" ")
     .map((c) => `v.${c};`)
-    .join(" ");
+    .join("\n");
 
 /** The vector topic's visual: Picture and Memory views of a program's calls. */
 export const visual: TopicVisual = {
@@ -430,7 +430,7 @@ export const visual: TopicVisual = {
     return events.slice(0, i).some((e) => e.kind === "alloc") ? "grow" : "allocate";
   },
   operations,
-  statement: (name) => (name === "v" ? "std::vector<int> v;" : `v.${name};`),
+  declaration: "std::vector<int> v;",
   call: "push_back",
   scene: (view, events, step) =>
     view === "memory" ? memoryScene(events, step) : conceptScene(events, step),

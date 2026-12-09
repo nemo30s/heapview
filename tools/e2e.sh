@@ -14,8 +14,11 @@ docker run --rm --platform linux/amd64 -v "$repo":/repo:ro -v "$repo/site/e2e":/
   npm install --global --silent "$(node -p "require(\"./package.json\").packageManager")"
   pnpm install --frozen-lockfile >/dev/null
   pnpm --filter @heapview/site build >/dev/null
-  CI=1 pnpm --filter @heapview/site test:e2e "$@"
+  # A test that fails for another reason must not keep the new baselines from being copied back.
+  status=0
+  CI=1 pnpm --filter @heapview/site test:e2e "$@" || status=$?
   if [ "${1:-}" = --update-snapshots ]; then
     cp -r site/e2e/*-snapshots /out/
   fi
+  exit $status
 ' sh "$@"

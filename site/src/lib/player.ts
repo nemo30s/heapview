@@ -1,4 +1,5 @@
 import type { TraceEvent } from "@heapview/trace";
+import type { TextSpan } from "./heapview";
 
 /**
  * The step model behind every player. Step 0 is the state before the first event; step k (1 to
@@ -81,15 +82,17 @@ export function labelled(
 }
 
 /**
- * The line of the reader's program, counted from 1, that is running at `step`: the operation the
- * step belongs to. Step 0 runs none.
+ * What the reader's program runs at `step`: the span of the statement whose `call` came last, or
+ * the declaration while the constructor runs, or nothing at step 0.
  */
-export function programLine(
-  operations: readonly { readonly first: number; readonly last: number }[],
+export function runningCall(
+  events: readonly TraceEvent[],
   step: number,
-): number | undefined {
-  const i = operations.findIndex((op) => op.first <= step && step <= op.last);
-  return i === -1 ? undefined : i + 1;
+): TextSpan | "declaration" | undefined {
+  const call = events.slice(0, step).findLast((e) => e.kind === "call");
+  if (call === undefined) return undefined;
+  const { from, to } = call.data;
+  return typeof from === "number" && typeof to === "number" ? { from, to } : "declaration";
 }
 
 /** `step` as a whole number in 0..count. */
