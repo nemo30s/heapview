@@ -28,7 +28,7 @@ for (const topic of ["vector", "hash-set"]) {
     test(`/ds/${topic}/ looks the same in the ${scheme} theme`, async ({ page }) => {
       await page.emulateMedia({ colorScheme: scheme, reducedMotion: "reduce" });
       await page.setViewportSize({ width: 1280, height: 900 });
-      await open(page, `ds/${topic}/?step=8`);
+      await open(page, `ds/${topic}/?step=${topic === "vector" ? 8 : 10}`);
       await measureCode(page);
       await expect(page).toHaveScreenshot(`${topic}-${scheme}.png`, { fullPage: true });
     });
@@ -38,10 +38,10 @@ for (const topic of ["vector", "hash-set"]) {
 test("on a phone the picture keeps a legible size and scrolls to the step", async ({ page }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.setViewportSize({ width: 390, height: 844 });
-  await open(page, "ds/hash-set/?step=29");
+  await open(page, "ds/hash-set/?step=35");
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
   const stage = page.locator(".player .stage");
-  // Step 29's shapes are in the right half of the rehashed table, out of view at the left edge.
+  // Step 35's shapes are in the right half of the rehashed table, out of view at the left edge.
   await expect.poll(() => stage.evaluate((e) => e.scrollLeft)).toBeGreaterThan(0);
   await measureCode(page);
   await expect(page).toHaveScreenshot("hash-set-phone.png", { fullPage: true });
@@ -54,19 +54,19 @@ test("the player works from the keyboard alone", async ({ page }) => {
   await expect(slider).toHaveValue("1");
   // N stops at the first named moment: the collision of 7 with 42 in bucket 2.
   await page.keyboard.press("n");
-  await expect(slider).toHaveValue("7");
+  await expect(slider).toHaveValue("9");
 
-  const grow = page.getByRole("button", { name: "Jump to step 23: grow" });
+  const grow = page.getByRole("button", { name: "Jump to step 29: grow" });
   await grow.focus();
   await page.keyboard.press("Enter");
-  await expect(slider).toHaveValue("23");
+  await expect(slider).toHaveValue("29");
 
   const memory = page.getByRole("button", { name: "Memory", exact: true });
   await memory.focus();
   await page.keyboard.press("Enter");
   await expect(memory).toHaveAttribute("aria-pressed", "true");
   await expect(page).toHaveURL(/view=memory/);
-  await expect(slider).toHaveValue("23");
+  await expect(slider).toHaveValue("29");
 
   const inside = page.getByRole("button", { name: "Inside insert()" });
   await inside.focus();

@@ -1,10 +1,10 @@
-#include "content/ds/hash-set/examples/basic.hpp"
 #include "content/ds/hash-set/examples/calls.hpp"
 #include "content/ds/hash-set/impl.hpp"
 
 #include <hv/trace.hpp>
 
 #include <catch2/catch_test_macros.hpp>
+#include <catch2/generators/catch_generators.hpp>
 
 #include <array>
 #include <cstddef>
@@ -292,16 +292,27 @@ TEST_CASE("typed calls run on the model, each announced by a call event") {
                            .where = {.from = 15, .to = 20}});
 }
 
-TEST_CASE("the basic example's trace matches its snapshot") {
+// The programs the page draws, as in visual.ts, each checked against a snapshot that the visual's
+// tests replay. After an intended change to the events, rerun with HV_UPDATE_SNAPSHOTS=1 and
+// explain the snapshot diff in the pull request.
+TEST_CASE("the page's programs match their snapshots") {
+    struct example {
+        std::string_view program;
+        std::string_view file;
+    };
+    // The default program: the sixth key makes the table rehash. Then three keys in bucket 2, so
+    // find walks the chain and erase unlinks from its end.
+    const auto [program, file] = GENERATE(
+        example{"s.insert(42); s.insert(7); s.insert(19); s.insert(3); s.insert(12); s.insert(30);",
+                "basic.json"},
+        example{"s.insert(42); s.insert(7); s.insert(12); s.find(7); s.erase(42); s.contains(42);",
+                "find_erase.json"});
     const hv::trace::session s;
-    const std::array keys{42, 7, 19, 3, 12, 30};
-    hv::hash_set_examples::insert_all(keys);
+    REQUIRE_FALSE(hv::hash_set_examples::run_calls(program));
 
     const auto snapshot =
         std::filesystem::path{std::source_location::current().file_name()}.parent_path() /
-        "snapshots" / "basic.json";
-    // After an intended change to the events, rerun with HV_UPDATE_SNAPSHOTS=1 and explain the
-    // snapshot diff in the pull request.
+        "snapshots" / file;
     if (std::getenv("HV_UPDATE_SNAPSHOTS") != nullptr) {
         std::ofstream{snapshot} << s.json();
     }

@@ -43,7 +43,7 @@ faster. When one allocation per key is too costly, use an open-addressing hash s
 ## Watch out for
 
 - Iteration order is unspecified, and a rehash changes it: compare the order before
-  [step 23](?view=memory&step=22) with the order at the end ([step 31](?view=memory&step=31)).
+  [step 29](?view=memory&step=28) with the order at the end ([step 37](?view=memory&step=37)).
 - A rehash invalidates every iterator, but pointers and references to keys stay valid.
 - `reserve(n)` before inserting n keys avoids the rehashes on the way.
 - A poor hash puts many keys in one bucket, and every insert then compares against all of them.

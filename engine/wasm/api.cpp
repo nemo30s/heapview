@@ -1,4 +1,3 @@
-#include "content/ds/hash-set/examples/basic.hpp"
 #include "content/ds/hash-set/examples/calls.hpp"
 #include "content/ds/vector/examples/basic.hpp"
 #include "content/ds/vector/examples/calls.hpp"
@@ -63,17 +62,6 @@ extern "C" const char* hv_vector_push_back(const char* values) {
     }
     const hv::trace::session session;
     hv::vector_examples::push_back_all(*ints);
-    last_trace() = session.json();
-    return last_trace().c_str();
-}
-
-extern "C" const char* hv_hash_set_insert(const char* keys) {
-    const auto ints = parse_ints(keys);
-    if (!ints) {
-        return nullptr;
-    }
-    const hv::trace::session session;
-    hv::hash_set_examples::insert_all(*ints);
     last_trace() = session.json();
     return last_trace().c_str();
 }
