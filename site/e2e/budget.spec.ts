@@ -17,11 +17,13 @@ import { expect, test } from "@playwright/test";
  * went from 16 to 22 KiB on 8 December 2026 for the call parser and its error messages: 19.9 KiB
  * then, built with -Oz, since a run is too small for speed to matter. Topic page JavaScript went
  * from 178 to 184 KiB on 9 December 2026 for the program editor, with undo and the standard
- * editing keys from @codemirror/commands: 180.2 KiB then.
+ * editing keys from @codemirror/commands: 180.2 KiB then. The WebAssembly module went from 22 to
+ * 25 KiB on 11 December 2026 for the array topic's runner and the [] subscript in the call parser:
+ * 22.7 KiB then. Each topic adds its runner, about 0.7 KiB.
  */
 const budget = {
   index: { html: 8, css: 3, js: 24, font: 198 },
-  topic: { html: 18, css: 6, js: 184, font: 214, wasm: 22 },
+  topic: { html: 18, css: 6, js: 184, font: 214, wasm: 25 },
 } as const satisfies Record<string, Partial<Record<Kind, number>>>;
 
 type Kind = "html" | "css" | "js" | "font" | "wasm";
