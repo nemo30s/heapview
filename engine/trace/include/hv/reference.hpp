@@ -12,6 +12,7 @@ namespace hv {
 /// Bytes of one `T` on the reference platform; 0 for types no model supports yet.
 template <typename T> inline constexpr std::size_t reference_size = 0;
 template <> inline constexpr std::size_t reference_size<int> = 4;
+template <> inline constexpr std::size_t reference_size<std::size_t> = 8;
 
 /// Bytes of a pointer on the reference platform.
 inline constexpr std::size_t pointer_bytes = 8;

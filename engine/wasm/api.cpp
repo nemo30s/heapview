@@ -1,4 +1,5 @@
 #include "content/ds/hash-set/examples/calls.hpp"
+#include "content/ds/ring-buffer/examples/calls.hpp"
 #include "content/ds/vector/examples/calls.hpp"
 #include "examples/linear_search.hpp"
 
@@ -44,4 +45,8 @@ extern "C" const char* hv_vector_calls(const char* program) {
 
 extern "C" const char* hv_hash_set_calls(const char* program) {
     return run_program(hv::hash_set_examples::run_calls, program);
+}
+
+extern "C" const char* hv_ring_buffer_calls(const char* program) {
+    return run_program(hv::ring_buffer_examples::run_calls, program);
 }
