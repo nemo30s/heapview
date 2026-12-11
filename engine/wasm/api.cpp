@@ -1,3 +1,4 @@
+#include "content/ds/array/examples/calls.hpp"
 #include "content/ds/hash-set/examples/calls.hpp"
 #include "content/ds/ring-buffer/examples/calls.hpp"
 #include "content/ds/vector/examples/calls.hpp"
@@ -49,4 +50,8 @@ extern "C" const char* hv_hash_set_calls(const char* program) {
 
 extern "C" const char* hv_ring_buffer_calls(const char* program) {
     return run_program(hv::ring_buffer_examples::run_calls, program);
+}
+
+extern "C" const char* hv_array_calls(const char* program) {
+    return run_program(hv::array_examples::run_calls, program);
 }
