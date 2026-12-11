@@ -15,7 +15,8 @@ import {
   type Tip,
 } from "@heapview/render";
 import type { TraceEvent } from "@heapview/trace";
-import type { CostTable, Counter, Operation, TopicVisual } from "../../types";
+import { callsIn, int, operationsFrom, programOn, statementOf } from "../../calls";
+import type { CostTable, Counter, TopicVisual } from "../../types";
 
 /**
  * Draws the trace of content/ds/hash-set/examples/calls.cpp running the reader's program: a `call`
@@ -24,12 +25,6 @@ import type { CostTable, Counter, Operation, TopicVisual } from "../../types";
  * `alloc` of the node and a `link`; an erase that finds its key an `unlink` and a `free`; a rehash
  * is `rehash`, `alloc`, a `link` per node and `free`.
  */
-
-function int(event: TraceEvent, name: string): number {
-  const v = event.data[name];
-  if (typeof v !== "number") throw new TypeError(`${event.kind} event has no integer ${name}`);
-  return v;
-}
 
 function text(event: TraceEvent, name: string): string {
   const v = event.data[name];
@@ -646,11 +641,6 @@ export function memoryScene(events: readonly TraceEvent[], step: number): Scene 
   };
 }
 
-/** The calls a program makes, such as `insert(42)`, as written; the parser in C++ checks them. */
-function callsIn(program: string): string[] {
-  return [...program.matchAll(/\.\s*(\w+)\s*\(\s*([^)]*?)\s*\)/g)].map((m) => `${m[1]}(${m[2]})`);
-}
-
 /** What a program does, for captions and titles: the keys when it only inserts. */
 function summary(program: string): { verb: string; what: string } {
   const calls = callsIn(program);
@@ -658,13 +648,6 @@ function summary(program: string): { verb: string; what: string } {
   return keys.every((k) => k !== undefined)
     ? { verb: "inserting", what: keys.join(", ") }
     : { verb: "running", what: calls.join(", ") };
-}
-
-/** The statement call whose work includes `events[i]`. */
-function statementOf(events: readonly TraceEvent[], i: number): TraceEvent | undefined {
-  return events
-    .slice(0, i + 1)
-    .findLast((e) => e.kind === "call" && e.data["statement"] !== undefined);
 }
 
 /** The function the latest `hash` at or before `events[i]` hashed for, such as `find`. */
@@ -870,14 +853,7 @@ function relinks(events: readonly TraceEvent[]): boolean[] {
  * The constructor, then one operation per statement, from its `call` to the next: a rehash
  * belongs to the insert that triggered it.
  */
-export function operations(events: readonly TraceEvent[]): Operation[] {
-  const starts = events.flatMap((e, i) => {
-    if (e.kind !== "call") return [];
-    if (e.data["statement"] === undefined) return [{ name: "s(5)", first: i + 1 }];
-    return [{ name: `${text(e, "function")}(${int(e, "argument")})`, first: i + 1 }];
-  });
-  return starts.map((s, j) => ({ ...s, last: (starts[j + 1]?.first ?? events.length + 1) - 1 }));
-}
+export const operations = operationsFrom("s(5)");
 
 /** Per operation, the constructor and then each statement, the work done up to `step`. */
 export function cost(events: readonly TraceEvent[], step: number): CostTable {
@@ -923,11 +899,7 @@ export function counters(events: readonly TraceEvent[], step: number): readonly 
   ];
 }
 
-const program = (calls: string) =>
-  calls
-    .split(" ")
-    .map((c) => `s.${c};`)
-    .join("\n");
+const program = programOn("s");
 
 /** The hash set topic's visual: Picture, Memory and Cost views of a program's calls. */
 export const visual: TopicVisual = {

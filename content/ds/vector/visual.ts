@@ -12,7 +12,8 @@ import {
   type Tip,
 } from "@heapview/render";
 import type { TraceEvent } from "@heapview/trace";
-import type { Operation, TopicVisual } from "../../types";
+import { callsIn, int, operationsFrom, programOn, statementOf } from "../../calls";
+import type { TopicVisual } from "../../types";
 
 /**
  * Draws the trace of content/ds/vector/examples/calls.cpp running the reader's program: a `call`
@@ -36,12 +37,6 @@ export interface VectorState {
   /** The block the header points at, once linked; undefined again once that block is freed. */
   readonly current: number | undefined;
   readonly size: number;
-}
-
-function int(event: TraceEvent, name: string): number {
-  const v = event.data[name];
-  if (typeof v !== "number") throw new TypeError(`${event.kind} event has no integer ${name}`);
-  return v;
 }
 
 /** Sizes the model computed for the reference platform, from the trace's `call` event. */
@@ -316,11 +311,6 @@ export function memoryScene(events: readonly TraceEvent[], step: number): Scene 
   };
 }
 
-/** The calls a program makes, such as `push_back(3)`, as written; the parser in C++ checks them. */
-function callsIn(program: string): string[] {
-  return [...program.matchAll(/\.\s*(\w+)\s*\(\s*([^)]*?)\s*\)/g)].map((m) => `${m[1]}(${m[2]})`);
-}
-
 /** What a program does, for captions and titles: the values when it only pushes. */
 function summary(program: string): { verb: string; what: string } {
   const calls = callsIn(program);
@@ -328,13 +318,6 @@ function summary(program: string): { verb: string; what: string } {
   return values.every((v) => v !== undefined)
     ? { verb: "pushing", what: values.join(", ") }
     : { verb: "running", what: calls.join(", ") };
-}
-
-/** The statement call whose work includes `events[i]`. */
-function statementOf(events: readonly TraceEvent[], i: number): TraceEvent | undefined {
-  return events
-    .slice(0, i + 1)
-    .findLast((e) => e.kind === "call" && e.data["statement"] !== undefined);
 }
 
 /** The member function the statement running at `events[i]` calls, such as `resize`. */
@@ -345,15 +328,7 @@ function functionAt(events: readonly TraceEvent[], i: number): string | undefine
 }
 
 /** The constructor, then one operation per statement, from its `call` to the next. */
-export function operations(events: readonly TraceEvent[]): Operation[] {
-  const starts = events.flatMap((e, i) => {
-    if (e.kind !== "call") return [];
-    if (e.data["statement"] === undefined) return [{ name: "v", first: i + 1 }];
-    const argument = e.data["argument"];
-    return [{ name: `${String(e.data["function"])}(${argument ?? ""})`, first: i + 1 }];
-  });
-  return starts.map((s, j) => ({ ...s, last: (starts[j + 1]?.first ?? events.length + 1) - 1 }));
-}
+export const operations = operationsFrom("v");
 
 /** The caption of a statement's `call`, and why nothing follows it when nothing does. */
 function intro(function_: string, argument: unknown, state: VectorState, idle: boolean): string {
@@ -374,11 +349,7 @@ function intro(function_: string, argument: unknown, state: VectorState, idle: b
   }
 }
 
-const program = (calls: string) =>
-  calls
-    .split(" ")
-    .map((c) => `v.${c};`)
-    .join("\n");
+const program = programOn("v");
 
 /** The vector topic's visual: Picture and Memory views of a program's calls. */
 export const visual: TopicVisual = {
