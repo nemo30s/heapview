@@ -1,9 +1,10 @@
 #pragma once
 
 /// @file
-/// The call editor's language: statements such as `s.insert(17);` on one container, checked
-/// against the calls a topic's model offers. Parsing runs nothing; each topic's runner calls its
-/// model for every parsed call, after announcing it with a `call` event so it is a step of its own.
+/// The call editor's language: statements such as `s.insert(17);`, `a[2];` or `a[2] = 7;` on one
+/// container, checked against the calls a topic's model offers. Parsing runs nothing; each topic's
+/// runner calls its model for every parsed call, after announcing it with a `call` event so it is a
+/// step of its own.
 
 #include <cstddef>
 #include <cstdint>
@@ -25,6 +26,10 @@ struct span {
     friend bool operator==(const span&, const span&) = default;
 };
 
+/// The name of the subscript in a method table: a method of this name is written `a[i];`, which
+/// reads element i, or `a[i] = v;`, which assigns it. Its argument is the index.
+inline constexpr std::string_view subscript = "operator[]";
+
 /// A call a topic's model offers, such as insert(key).
 struct method {
     std::string_view name;
@@ -34,13 +39,20 @@ struct method {
     std::int64_t max = 0;
     /// The argument the messages show in an example call.
     std::int64_t sample = 0;
+    /// For the subscript only: what `a[i] = v;` assigns, for messages ("a value"), or empty when
+    /// the element can only be read. Its range and the sample the messages show follow.
+    std::string_view value = {};
+    std::int64_t value_min = 0;
+    std::int64_t value_max = 0;
+    std::int64_t value_sample = 0;
 };
 
 /// One checked statement: a call the topic offers, with an argument in its range.
 struct call {
     std::string_view name; ///< Points into the topic's method table.
     std::optional<std::int64_t> argument;
-    span where; ///< The statement without its `;`.
+    std::optional<std::int64_t> value; ///< What a subscript assigns; empty when it only reads.
+    span where;                        ///< The statement without its `;`.
 };
 
 /// Why a program cannot run, and the text to underline.
@@ -59,7 +71,8 @@ inline constexpr std::size_t max_calls = 100;
 [[nodiscard]] std::expected<std::vector<call>, error>
 parse(std::string_view text, std::string_view object, std::span<const method> methods);
 
-/// Emits the `call` event that starts statement `index`: its function, argument and text span.
+/// Emits the `call` event that starts statement `index`: its function, argument, assigned value
+/// and text span.
 void announce(std::string_view object, const call& c, std::size_t index);
 
 /// `{"error":{"message":"…","from":0,"to":1}}`, what the C interface returns for an error.

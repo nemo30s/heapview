@@ -26,6 +26,12 @@ describe("calls", () => {
 
   it("lists the calls a program makes, as written", () => {
     expect(callsIn("q.push( 3 );\nq . pop();")).toEqual(["push(3)", "pop()"]);
+    expect(callsIn("a[2] = 7;\na [ 2 ];\na[0]=-5;a.fill(1);")).toEqual([
+      "[2] = 7",
+      "[2]",
+      "[0] = -5",
+      "fill(1)",
+    ]);
   });
 
   it("finds the statement whose work includes an event", () => {
@@ -42,7 +48,19 @@ describe("calls", () => {
     ]);
   });
 
+  it("names a subscript by its index, and by the value it assigns", () => {
+    const indexed = [
+      event("call", { function: "array" }),
+      event("call", { function: "operator[]", argument: 2, value: 7, statement: 0 }),
+      event("write", { index: 2, value: 7 }),
+      event("call", { function: "operator[]", argument: 2, statement: 1 }),
+      event("visit", { index: 2, value: 7 }),
+    ];
+    expect(operationsFrom("a")(indexed).map((o) => o.name)).toEqual(["a", "[2] = 7", "[2]"]);
+  });
+
   it("writes calls as a program, one statement per line", () => {
     expect(programOn("q")("push(3) pop()")).toBe("q.push(3);\nq.pop();");
+    expect(programOn("a")("[2]=7 [2] fill(0)")).toBe("a[2] = 7;\na[2];\na.fill(0);");
   });
 });
