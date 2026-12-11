@@ -9,6 +9,7 @@
 #include <expected>
 #include <memory>
 #include <optional>
+#include <source_location>
 #include <span>
 #include <string>
 #include <string_view>
@@ -108,16 +109,34 @@ private:
 };
 
 std::string example(std::string_view object, const method& m) {
+    if (m.name == subscript) {
+        return std::string{object} + "[" + std::to_string(m.sample) + "]" +
+               (m.value.empty() ? "" : " = " + std::to_string(m.value_sample)) + ";";
+    }
     return std::string{object} + "." + std::string{m.name} + "(" +
            (m.argument.empty() ? "" : std::to_string(m.sample)) + ");";
 }
 
-std::string names(std::span<const method> methods) {
+std::string names(std::string_view object, std::span<const method> methods) {
     std::string list;
     for (const method& m : methods) {
-        list += (list.empty() ? "" : ", ") + std::string{m.name};
+        list += (list.empty() ? "" : ", ") +
+                (m.name == subscript ? std::string{object} + "[i]" : std::string{m.name});
     }
     return list;
+}
+
+// The integer `token`, such as -42 or +4, if it is one from `min` to `max`.
+std::optional<std::int64_t> in_range(std::string_view token, std::int64_t min, std::int64_t max) {
+    // from_chars takes no leading +.
+    const std::string_view digits = token.starts_with('+') ? token.substr(1) : token;
+    std::int64_t value{};
+    const char* const last = std::to_address(digits.end());
+    const auto [next, problem] = std::from_chars(std::to_address(digits.begin()), last, value);
+    if (problem != std::errc{} || next != last || value < min || value > max) {
+        return std::nullopt;
+    }
+    return value;
 }
 
 } // namespace
@@ -146,8 +165,58 @@ std::expected<std::vector<call>, error> parse(std::string_view text, std::string
                             " here: the container is called " + obj + ".",
                         *target);
         }
+        const auto indexed = std::ranges::find(methods, subscript, &method::name);
+        if (r.accept('[')) {
+            if (indexed == methods.end()) {
+                return fail(obj + " has no [ ] here. It has " + names(object, methods) + ".",
+                            {.from = r.pos() - 1, .to = r.pos()});
+            }
+            const method& m = *indexed;
+            const auto index = r.number();
+            if (!index) {
+                return fail("Expected an index here, as in " + example(object, m), r.here());
+            }
+            const auto argument = in_range(r.slice(*index), m.min, m.max);
+            if (!argument) {
+                return fail(obj + "[i] takes " + std::string{m.argument} + " from " +
+                                std::to_string(m.min) + " to " + std::to_string(m.max) + ".",
+                            *index);
+            }
+            if (!r.accept(']')) {
+                return fail("Expected ] after the index.", r.here());
+            }
+            // Looking for = skips the spaces after ], which the statement does not hold.
+            span where = {.from = target->from, .to = r.pos()};
+            std::optional<std::int64_t> value;
+            if (r.accept('=')) {
+                if (m.value.empty()) {
+                    return fail(obj +
+                                    "[i] can be read here but not assigned: " + example(object, m),
+                                {.from = r.pos() - 1, .to = r.pos()});
+                }
+                const auto assigned = r.number();
+                if (!assigned) {
+                    return fail("Expected a number after =, as in " + example(object, m), r.here());
+                }
+                value = in_range(r.slice(*assigned), m.value_min, m.value_max);
+                if (!value) {
+                    return fail(obj + "[i] can be assigned " + std::string{m.value} + " from " +
+                                    std::to_string(m.value_min) + " to " +
+                                    std::to_string(m.value_max) + ".",
+                                *assigned);
+                }
+                where.to = r.pos();
+            }
+            if (!r.accept(';')) {
+                return fail("Expected ; to end the call.", r.here());
+            }
+            calls.push_back({.name = m.name, .argument = argument, .value = value, .where = where});
+            continue;
+        }
         if (!r.accept('.')) {
-            return fail("Expected a . after " + obj + ", as in " + example(object, methods[0]),
+            return fail(std::string{indexed == methods.end() ? "Expected a . after "
+                                                             : "Expected . or [ after "} +
+                            obj + ", as in " + example(object, methods[0]),
                         r.here());
         }
         const auto name = r.identifier();
@@ -157,7 +226,7 @@ std::expected<std::vector<call>, error> parse(std::string_view text, std::string
         const auto m = std::ranges::find(methods, r.slice(*name), &method::name);
         if (m == methods.end()) {
             return fail(obj + "." + std::string{r.slice(*name)} +
-                            " is not a call this model has. It has " + names(methods) + ".",
+                            " is not a call this model has. It has " + names(object, methods) + ".",
                         *name);
         }
         if (!r.accept('(')) {
@@ -173,20 +242,12 @@ std::expected<std::vector<call>, error> parse(std::string_view text, std::string
                 return fail(std::string{m->name} + " takes nothing: " + example(object, *m),
                             *digits);
             }
-            const std::string_view token = r.slice(*digits);
-            // from_chars takes no leading +.
-            const std::string_view unsigned_token =
-                token.starts_with('+') ? token.substr(1) : token;
-            std::int64_t value{};
-            const char* const last = std::to_address(unsigned_token.end());
-            const auto [next, problem] =
-                std::from_chars(std::to_address(unsigned_token.begin()), last, value);
-            if (problem != std::errc{} || next != last || value < m->min || value > m->max) {
+            argument = in_range(r.slice(*digits), m->min, m->max);
+            if (!argument) {
                 return fail(std::string{m->name} + " takes " + std::string{m->argument} + " from " +
                                 std::to_string(m->min) + " to " + std::to_string(m->max) + ".",
                             *digits);
             }
-            argument = value;
         }
         if (!r.accept(')')) {
             return fail(digits ? "Expected ) after the number."
@@ -202,26 +263,45 @@ std::expected<std::vector<call>, error> parse(std::string_view text, std::string
         if (!r.accept(';')) {
             return fail("Expected ; to end the call.", r.here());
         }
-        calls.push_back({.name = m->name, .argument = argument, .where = where});
+        calls.push_back(
+            {.name = m->name, .argument = argument, .value = std::nullopt, .where = where});
     }
     return calls;
 }
 
 void announce(std::string_view object, const call& c, std::size_t index) {
     const auto wide = [](std::size_t n) { return static_cast<std::int64_t>(n); };
-    if (c.argument) {
-        trace::emit(trace::kind::call, {{"function", std::string{c.name}},
-                                        {"object", std::string{object}},
-                                        {"argument", *c.argument},
-                                        {"statement", wide(index)},
-                                        {"from", wide(c.where.from)},
-                                        {"to", wide(c.where.to)}});
+    const std::string function{c.name};
+    const std::string obj{object};
+    // One line for every form, the line the editor highlights for a call.
+    const auto here = std::source_location::current();
+    if (c.argument && c.value) {
+        trace::emit(trace::kind::call,
+                    {{"function", function},
+                     {"object", obj},
+                     {"argument", *c.argument},
+                     {"value", *c.value},
+                     {"statement", wide(index)},
+                     {"from", wide(c.where.from)},
+                     {"to", wide(c.where.to)}},
+                    here);
+    } else if (c.argument) {
+        trace::emit(trace::kind::call,
+                    {{"function", function},
+                     {"object", obj},
+                     {"argument", *c.argument},
+                     {"statement", wide(index)},
+                     {"from", wide(c.where.from)},
+                     {"to", wide(c.where.to)}},
+                    here);
     } else {
-        trace::emit(trace::kind::call, {{"function", std::string{c.name}},
-                                        {"object", std::string{object}},
-                                        {"statement", wide(index)},
-                                        {"from", wide(c.where.from)},
-                                        {"to", wide(c.where.to)}});
+        trace::emit(trace::kind::call,
+                    {{"function", function},
+                     {"object", obj},
+                     {"statement", wide(index)},
+                     {"from", wide(c.where.from)},
+                     {"to", wide(c.where.to)}},
+                    here);
     }
 }
 
