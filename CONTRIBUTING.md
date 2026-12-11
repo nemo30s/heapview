@@ -42,27 +42,32 @@ tests with `HV_UPDATE_SNAPSHOTS=1` and explain the snapshot diff in the pull req
 
 `pnpm test` runs the unit tests in Node. The browser tests run in Chromium: they drive the player
 from the keyboard, and draw each scene of the visual vocabulary page (`/tools/primitives/`) in both
-themes to compare with the baselines in `__screenshots__/`. Fonts and rendering differ between
-systems, so they run in the Playwright image CI uses. With Docker running:
+themes to compare with the baselines in `__screenshots__/`. The end-to-end tests in `site/e2e/`
+load every built page in Chromium: they check it against WCAG 2.2 AA with axe in both themes, test
+the header, search, skip link and theme toggle from the keyboard, compare pages with their
+baselines, and hold every reader page to the performance budget in `site/e2e/budget.spec.ts`: the
+gzipped bytes of HTML, CSS, JavaScript, fonts and WebAssembly it loads before the reader does
+anything. Raise a number only with a reason in the pull request.
+
+### Checking a change locally
+
+With Docker running, `tools/check.sh` runs what a change needs and prints one line per suite (full
+logs in `build/check/`):
 
 ```sh
-tools/screenshots.sh            # compare against the baselines
-tools/screenshots.sh --update   # rewrite them after an intended change
+tools/check.sh                # the suites the changes since main touch; end-to-end is left to CI
+tools/check.sh all            # cxx, wasm, web and visual in full
+tools/check.sh e2e            # named suites: cxx, wasm, web, visual, e2e
+HV_UPDATE=1 tools/check.sh    # also format the C++, rewrite trace snapshots and screenshot baselines
+HV_E2E_ARGS='--grep home' tools/check.sh e2e
 ```
 
-Add the updated images to the pull request and say what changed in the picture.
-
-The end-to-end tests in `site/e2e/` load every built page in Chromium: they check it against
-WCAG 2.2 AA with axe in both themes, test the header, search, skip link and theme toggle from the
-keyboard, and compare the home page with its baselines in both themes. They also hold every
-reader page to the performance budget in `site/e2e/budget.spec.ts`: the gzipped bytes of HTML,
-CSS, JavaScript, fonts and WebAssembly it loads before the reader does anything. Raise a number
-only with a reason in the pull request. With Docker running and the wasm preset built:
-
-```sh
-tools/e2e.sh                      # run them
-tools/e2e.sh --update-snapshots   # rewrite the page baselines after an intended change
-```
+`cxx`, `wasm`, `visual` and `e2e` run in the images CI uses, with their tools installed once into
+local images and the build folders kept in Docker volumes, so a second run rebuilds only what
+changed. GCC and Emscripten run natively on your CPU; the browser suites run on x86-64, because
+fonts and rendering differ between systems and the baselines come from CI's image. `web` runs on
+your machine (lint, typecheck, unit tests) and needs Node and pnpm. Add updated images to the pull
+request and say what changed in the picture.
 
 ## Adding a topic
 
