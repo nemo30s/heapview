@@ -98,7 +98,7 @@ const schema31 = {
         },
         {
           description:
-            "link names the block a pointer now leads to: the vector's new heap block, or the hash set node just linked into the list. Added with the hash set topic.",
+            "link names the block a pointer now leads to: the vector's new heap block, the hash set node just linked into the list, or block 0, storage inside the object itself, such as a string's local buffer. Added with the hash set topic; block 0 added with the string topic.",
           if: { type: "object", properties: { kind: { enum: ["link"] } } },
           then: {
             type: "object",
@@ -108,9 +108,10 @@ const schema31 = {
                 required: ["block"],
                 properties: {
                   block: {
-                    description: "Identifies the block within the run, from 1.",
+                    description:
+                      "Identifies the block within the run, from 1, or 0 for storage inside the object itself.",
                     type: "integer",
-                    minimum: 1,
+                    minimum: 0,
                   },
                 },
               },
@@ -266,7 +267,7 @@ const schema32 = {
     },
     {
       description:
-        "link names the block a pointer now leads to: the vector's new heap block, or the hash set node just linked into the list. Added with the hash set topic.",
+        "link names the block a pointer now leads to: the vector's new heap block, the hash set node just linked into the list, or block 0, storage inside the object itself, such as a string's local buffer. Added with the hash set topic; block 0 added with the string topic.",
       if: { type: "object", properties: { kind: { enum: ["link"] } } },
       then: {
         type: "object",
@@ -276,9 +277,10 @@ const schema32 = {
             required: ["block"],
             properties: {
               block: {
-                description: "Identifies the block within the run, from 1.",
+                description:
+                  "Identifies the block within the run, from 1, or 0 for storage inside the object itself.",
                 type: "integer",
-                minimum: 1,
+                minimum: 0,
               },
             },
           },
@@ -996,13 +998,13 @@ function validate21(
               errors++;
             }
             if (typeof data12 == "number" && isFinite(data12)) {
-              if (data12 < 1 || isNaN(data12)) {
+              if (data12 < 0 || isNaN(data12)) {
                 const err34 = {
                   instancePath: instancePath + "/data/block",
                   schemaPath: "#/allOf/2/then/properties/data/properties/block/minimum",
                   keyword: "minimum",
-                  params: { comparison: ">=", limit: 1 },
-                  message: "must be >= 1",
+                  params: { comparison: ">=", limit: 0 },
+                  message: "must be >= 0",
                 };
                 if (vErrors === null) {
                   vErrors = [err34];

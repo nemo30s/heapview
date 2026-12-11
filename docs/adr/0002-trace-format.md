@@ -44,7 +44,8 @@ must be written down once and checked on both sides.
   then `data` is open. The vector topic added `alloc` and `free`: both carry `block` (an id within
   the run, from 1) and `bytes` (on the reference platform, as the model computes it). The hash set
   topic added `hash` (`key`, `hash` as a decimal string, `bucket`), `link` (the `block` a pointer
-  now leads to) and `rehash` (`buckets` and `previous`). `compare` stays open: linear search and
+  now leads to; the string topic allowed block 0, storage inside the object itself, for a
+  string's local buffer) and `rehash` (`buckets` and `previous`). `compare` stays open: linear search and
   the hash set compare different things. These rules
   constrain values, not the shape of an event, so the generated TypeScript types leave them out and
   only the validator checks them.

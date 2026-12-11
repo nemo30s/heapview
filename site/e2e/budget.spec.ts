@@ -21,10 +21,12 @@ import { expect, test } from "@playwright/test";
  * 25 KiB on 11 December 2026 for the array topic's runner and the [] subscript in the call parser:
  * 22.7 KiB then. Each topic adds its runner, about 0.7 KiB. Index page HTML went from 8 to 9 KiB
  * on 11 December 2026 for the array card on the home page, the fourth topic card: 8.1 KiB then.
+ * The WebAssembly module went from 25 to 28 KiB on 12 December 2026 for the char literals in the
+ * call parser and the string topic's runner: 25.2 KiB then.
  */
 const budget = {
   index: { html: 9, css: 3, js: 24, font: 198 },
-  topic: { html: 18, css: 6, js: 184, font: 214, wasm: 25 },
+  topic: { html: 18, css: 6, js: 184, font: 214, wasm: 28 },
 } as const satisfies Record<string, Partial<Record<Kind, number>>>;
 
 type Kind = "html" | "css" | "js" | "font" | "wasm";
