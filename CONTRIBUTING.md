@@ -121,10 +121,42 @@ story:
 - Significant decisions get an Architecture Decision Record in `docs/adr/`, numbered in order:
   context, decision, consequences, one page at most.
 
+## Visual rules
+
+Breaking one is a bug. The reference is `docs/design/prototype/hash-set.html`; the tokens and type
+are in the blueprint's "Look and feel".
+
+1. One shape per concept: touching cells are contiguous memory, separate rounded boxes are separate
+   allocations, arrows are pointers, ⌀ is null, carets are variables, dashed cells are spare
+   capacity, hatching is padding.
+2. Colour shows state only: neutral, active (touched this step), changed (written this step), done.
+   Red means an error and nothing else.
+3. Nothing moves unless data moved. The same element is the same box across steps. Reduced motion is
+   respected.
+4. One event per step: the caption, the highlighted code line and the highlighted shape describe the
+   same event.
+5. Algorithms shade their invariant. Inputs are small (5 to 12 elements) and chosen to hit the
+   interesting case.
+6. The same input always gives the same picture: layout is pure functions, randomness is seeded.
+
+## Code standards
+
+- C++: `-Wall -Wextra -Wpedantic -Wconversion -Wshadow -Werror`, clang-tidy clean. RAII and no owning
+  raw pointers (raw `new`/`delete` only inside the recorded allocator model). Concepts, `std::span`
+  and `std::string_view`, `[[nodiscard]]`, `const` by default. The trace macro is the only macro.
+- TypeScript: `strict`, `noUncheckedIndexedAccess` and `exactOptionalPropertyTypes`, no `any`. Layout
+  is pure functions tested without a DOM; Svelte components only draw.
+- Doc comments on public APIs (Doxygen, TSDoc). Comments say why, not what.
+
 ## Facts and numbers
 
 Never invent a number. Every byte count and complexity claim is either measured by a test or linked to
 a source: cppreference, the standard, or the library source file and version.
+
+- Byte sizes are for the reference platform (x86-64, libstdc++ 16, glibc malloc) and computed by the
+  model. Never use `sizeof` at run time in WebAssembly, where pointers are 4 bytes.
+- Models pass differential tests against the real `std::` container: sizes, `bucket_count`,
+  iteration order.
 
 ## What gets rejected in review
 
