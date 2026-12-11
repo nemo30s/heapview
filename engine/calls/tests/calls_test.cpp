@@ -40,10 +40,31 @@ constexpr std::array read_only{
     method{.name = hv::calls::subscript, .argument = "an index", .min = 0, .max = 7, .sample = 2},
 };
 
+constexpr std::array chars{
+    method{.name = "push_back",
+           .argument = "a char",
+           .min = 0,
+           .max = 126,
+           .sample = 'a',
+           .argument_is = hv::calls::literal::character},
+    method{.name = hv::calls::subscript,
+           .argument = "an index",
+           .min = 0,
+           .max = 9,
+           .sample = 0,
+           .value = "a char",
+           .value_min = ' ',
+           .value_max = '~',
+           .value_sample = 'J',
+           .value_is = hv::calls::literal::character},
+};
+
 // The error a program gives: its message and the text it underlines.
 std::pair<std::string, std::string> error_of(std::string_view text,
                                              std::span<const method> table = methods) {
-    const auto parsed = hv::calls::parse(text, table.front().name == "insert" ? "s" : "a", table);
+    const std::string_view name = table.front().name;
+    const auto parsed =
+        hv::calls::parse(text, name == "insert" || name == "push_back" ? "s" : "a", table);
     REQUIRE_FALSE(parsed);
     const span where = parsed.error().where;
     return {parsed.error().message, std::string{text.substr(where.from, where.to - where.from)}};
@@ -127,6 +148,52 @@ TEST_CASE("each subscript mistake gets a message that says what to write, and un
     CHECK(error_of("a fill(1);", indexed).first == "Expected . or [ after a, as in a[2] = 7;");
 }
 
+TEST_CASE("a char in single quotes is its code, and so is each escape") {
+    const auto parsed = hv::calls::parse(
+        R"(s.push_back('h'); s.push_back( ' ' );s.push_back('\0');s.push_back('\'');)"
+        R"(s.push_back('\\'); s.push_back('/'); // a slash
+s[0] = '~';)",
+        "s", chars);
+    REQUIRE(parsed);
+    REQUIRE(parsed->size() == 7);
+    CHECK((*parsed)[0].argument == 'h');
+    CHECK((*parsed)[0].argument_is == hv::calls::literal::character);
+    CHECK((*parsed)[0].where == span{.from = 0, .to = 16});
+    CHECK((*parsed)[1].argument == ' ');
+    CHECK((*parsed)[2].argument == 0);
+    CHECK((*parsed)[3].argument == '\'');
+    CHECK((*parsed)[4].argument == '\\');
+    CHECK((*parsed)[5].argument == '/');
+    CHECK((*parsed)[6].argument == 0);
+    CHECK((*parsed)[6].argument_is == hv::calls::literal::number);
+    CHECK((*parsed)[6].value == '~');
+    CHECK((*parsed)[6].value_is == hv::calls::literal::character);
+}
+
+TEST_CASE("each char mistake gets a message that says what to write, and underlines where") {
+    using result = std::pair<std::string, std::string>;
+    const std::string broken =
+        R"(A char is one character in single quotes, such as 'a', or '\0' for the null char.)";
+    CHECK(error_of("s.push_back(104);", chars) ==
+          result{"Write the char in single quotes, as in s.push_back('a');", "104"});
+    CHECK(error_of("s.push_back('ab');", chars) == result{broken, "'"});
+    CHECK(error_of("s.push_back('');", chars) == result{broken, "'"});
+    CHECK(error_of(R"(s.push_back('\n');)", chars) == result{broken, "'"});
+    CHECK(error_of("s.push_back('a", chars) == result{broken, "'"});
+    CHECK(error_of("s.push_back(x);", chars) ==
+          result{"Expected a char or ) here, as in s.push_back('a');", "x"});
+    CHECK(error_of("s.push_back();", chars) ==
+          result{"push_back needs a char, as in s.push_back('a');", "()"});
+    CHECK(error_of("s.push_back('a' 'b');", chars) == result{"Expected ) after the char.", "'"});
+    CHECK(error_of("s[0] = 74;", chars) ==
+          result{"Write the char in single quotes, as in s[0] = 'J';", "74"});
+    CHECK(error_of("s[0] = ;", chars) == result{"Expected a char after =, as in s[0] = 'J';", ";"});
+    CHECK(error_of(R"(s[0] = '\0';)", chars) ==
+          result{"s[i] can be assigned a char from ' ' to '~'.", R"('\0')"});
+    CHECK(error_of("s.insert('a');") ==
+          result{"Expected a number or ) here, as in s.insert(17);", "'"});
+}
+
 TEST_CASE("a program holds at most max_calls calls") {
     std::string program;
     for (std::size_t i = 0; i < hv::calls::max_calls; ++i) {
@@ -181,6 +248,29 @@ TEST_CASE("announcing a subscript records its index as the argument, and what it
                                      {"from", std::int64_t{10}},
                                      {"to", std::int64_t{14}}});
     CHECK(s.events()[0].line == s.events()[1].line);
+}
+
+TEST_CASE("announcing a call records a char as written") {
+    const hv::trace::session s;
+    const auto parsed = hv::calls::parse(R"(s.push_back('\''); s[1] = 'x';)", "s", chars);
+    REQUIRE(parsed);
+    hv::calls::announce("s", (*parsed)[0], 0);
+    hv::calls::announce("s", (*parsed)[1], 1);
+    using data = std::vector<std::pair<std::string, hv::trace::value>>;
+    REQUIRE(s.events().size() == 2);
+    CHECK(s.events()[0].data == data{{"function", std::string{"push_back"}},
+                                     {"object", std::string{"s"}},
+                                     {"argument", std::string{R"('\'')"}},
+                                     {"statement", std::int64_t{0}},
+                                     {"from", std::int64_t{0}},
+                                     {"to", std::int64_t{17}}});
+    CHECK(s.events()[1].data == data{{"function", std::string{"operator[]"}},
+                                     {"object", std::string{"s"}},
+                                     {"argument", std::int64_t{1}},
+                                     {"value", std::string{"'x'"}},
+                                     {"statement", std::int64_t{1}},
+                                     {"from", std::int64_t{19}},
+                                     {"to", std::int64_t{29}}});
 }
 
 TEST_CASE("an error becomes the JSON the C interface returns, quotes escaped") {

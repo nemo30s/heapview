@@ -32,6 +32,12 @@ describe("calls", () => {
       "[0] = -5",
       "fill(1)",
     ]);
+    expect(callsIn("s.push_back( ')' );s.push_back(' ');s[0] = ';';s[1]='\\'';")).toEqual([
+      "push_back(')')",
+      "push_back(' ')",
+      "[0] = ';'",
+      "[1] = '\\''",
+    ]);
   });
 
   it("finds the statement whose work includes an event", () => {
@@ -59,8 +65,24 @@ describe("calls", () => {
     expect(operationsFrom("a")(indexed).map((o) => o.name)).toEqual(["a", "[2] = 7", "[2]"]);
   });
 
+  it("names a char argument or value as written", () => {
+    const chars = [
+      event("call", { function: "string" }),
+      event("call", { function: "push_back", argument: "'h'", statement: 0 }),
+      event("call", { function: "operator[]", argument: 0, value: "' '", statement: 1 }),
+    ];
+    expect(operationsFrom("s")(chars).map((o) => o.name)).toEqual([
+      "s",
+      "push_back('h')",
+      "[0] = ' '",
+    ]);
+  });
+
   it("writes calls as a program, one statement per line", () => {
     expect(programOn("q")("push(3) pop()")).toBe("q.push(3);\nq.pop();");
     expect(programOn("a")("[2]=7 [2] fill(0)")).toBe("a[2] = 7;\na[2];\na.fill(0);");
+    expect(programOn("s")("push_back(' ') [0]='=' pop_back()")).toBe(
+      "s.push_back(' ');\ns[0] = '=';\ns.pop_back();",
+    );
   });
 });
