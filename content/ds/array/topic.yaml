@@ -1,0 +1,48 @@
+id: array
+title: Array
+summary: Keeps a fixed number of elements side by side inside the object itself, so reaching any of them by index takes one step and nothing is ever allocated.
+category: data-structures
+cpp: { type: "std::array<T, N>", header: "<array>" }
+complexity:
+  access: { avg: "O(1)", worst: "O(1)" }
+  at: { avg: "O(1)", worst: "O(1)" }
+  fill: { avg: "O(n)", worst: "O(n)" }
+memory:
+  per_element: "4 B per int, all 8 inside a 32 B object and nothing else, nothing on the heap"
+  measured_on: "x86-64, libstdc++ 16"
+properties: { ordered: false, pointer_stable: true, contiguous: true }
+related: [vector, ring-buffer]
+compare: []
+problems: []
+sources:
+  - title: "cppreference: std::array"
+    url: https://en.cppreference.com/w/cpp/container/array
+  - title: "cppreference: std::array::operator[], constant complexity"
+    url: https://en.cppreference.com/w/cpp/container/array/operator_at
+  - title: "cppreference: std::array::at, bounds checking and std::out_of_range"
+    url: https://en.cppreference.com/w/cpp/container/array/at
+  - title: "cppreference: std::array::fill, linear in the size"
+    url: https://en.cppreference.com/w/cpp/container/array/fill
+  - title: "C++ draft standard: [array.overview]"
+    url: https://eel.is/c++draft/array.overview
+  - title: "libstdc++ 16.2 source: <array>"
+    url: https://github.com/gcc-mirror/gcc/blob/releases/gcc-16.2.0/libstdc%2B%2B-v3/include/std/array
+reviewed: 2026-12-11
+glance:
+  chips: ["Access by index **O(1)**", "**Never allocates**: the size is part of the type"]
+  for: "std::array<int, 8>"
+  speed:
+    label: "[], at"
+    value: O(1)
+    unit: at adds one compare
+    text: The address of cell i is the start plus i × 4 bytes. fill writes every cell, so it is O(n).
+  memory:
+    label: Memory
+    value: 4 B
+    unit: per int
+    text: The 8 ints are the whole object, 32 B, wherever it lives. No header, no spare capacity, no heap.
+  order:
+    label: Order
+    value: By index
+    unit: as you write them
+    text: Cell i holds what you last wrote to a[i]. Nothing is inserted, removed or moved.
