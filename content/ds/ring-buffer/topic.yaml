@@ -1,0 +1,42 @@
+id: ring-buffer
+title: Ring buffer
+summary: Keeps a queue in a fixed row of cells, reusing them in a circle, so adding and removing never allocate or move anything.
+category: data-structures
+cpp: { type: "std::array<T, N> + head, count", header: "<array>" }
+complexity:
+  push: { avg: "O(1)", worst: "O(1)" }
+  pop: { avg: "O(1)", worst: "O(1)" }
+  front: { avg: "O(1)", worst: "O(1)" }
+memory:
+  per_element: "4 B per int, all 8 cells inside a 48 B object with the head and the count, nothing on the heap"
+  measured_on: "x86-64, libstdc++ 16"
+properties: { ordered: false, pointer_stable: true, contiguous: true }
+related: [vector]
+compare: []
+problems: []
+sources:
+  - title: "cppreference: std::array"
+    url: https://en.cppreference.com/w/cpp/container/array
+  - title: "cppreference: std::queue"
+    url: https://en.cppreference.com/w/cpp/container/queue
+  - title: "Boost.Circular Buffer: push_back and pop_front run in constant time"
+    url: https://www.boost.org/doc/libs/release/doc/html/circular_buffer.html
+reviewed: 2026-12-11
+glance:
+  chips: ["push and pop **O(1)**, always", "**Never allocates**: one fixed row of cells"]
+  for: "a ring buffer of 8 ints"
+  speed:
+    label: push, pop
+    value: O(1)
+    unit: every time, not amortized
+    text: One write or one read, then an index moves on by one cell. Nothing is copied or reallocated.
+  memory:
+    label: Memory
+    value: 4 B
+    unit: per int
+    text: The 8 cells live inside the object, with an 8 B head and an 8 B count, 48 B in all. The capacity is fixed.
+  order:
+    label: Order
+    value: FIFO
+    unit: first in, first out
+    text: pop() gives back the oldest element. In memory the elements may wrap past the last cell to cell 0.

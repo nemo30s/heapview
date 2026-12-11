@@ -167,7 +167,7 @@ TEST_CASE("the page's programs match their snapshots") {
     const auto [program, file] =
         GENERATE(example{"q.push(3);\nq.push(1);\nq.push(4);\nq.push(1);\nq.push(5);\nq.push(9);\n"
                          "q.pop();\nq.pop();\nq.push(2);\nq.push(6);\nq.push(5);",
-                         "wrap.json"},
+                         "basic.json"},
                  example{"q.push(1);\nq.push(2);\nq.push(3);\nq.push(4);\nq.push(5);\nq.push(6);\n"
                          "q.push(7);\nq.push(8);\nq.pop();\nq.push(9);",
                          "full.json"});
