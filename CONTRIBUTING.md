@@ -110,6 +110,10 @@ story:
   `feat(hash-set): animate rehash`, `fix(render): keep caret on resize`, `docs(adr): add trace format`.
 - A pull request says what, why and how it was tested, closes its issue, and adds or updates tests.
   Add a screenshot when anything visual changed, and explain any trace snapshot change.
+- CI checks these rules on every pull request with `tools/pr-rules.mjs`: one-line commits and title
+  with no trailers or attribution, an issue closed, tests changed with code, and no files written
+  for coding assistants (they stay local). Over 400 changed lines is a warning. To check commits as
+  you write them, use it as a hook: `node tools/pr-rules.mjs commit .git/COMMIT_EDITMSG`.
 - Run lint, typecheck and all tests locally before opening it. `main` is always green; merges are
   squashed.
 - Significant decisions get an Architecture Decision Record in `docs/adr/`, numbered in order:
