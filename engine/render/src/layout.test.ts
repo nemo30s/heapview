@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { blockEdge, blockFrame, blockFrameHeight, blockRoom, blockRow } from "./blocks";
 import { carets } from "./caret";
 import { cellRow } from "./cell-row";
 import { edgePoint, inset, metrics, textWidth, union, viewBox } from "./geometry";
@@ -300,5 +301,52 @@ describe("sceneBounds", () => {
       width,
       height: metrics.smallFontSize,
     });
+  });
+});
+
+describe("blocks", () => {
+  const slots = { origin: { x: 100, y: 0 }, gap: 40, facing: true };
+  const cells = (n: number) => Array.from({ length: n }, (_, i) => ({ key: `c${i}`, value: "1" }));
+
+  it("alternates blocks between two slots, so a new block appears beside the old one", () => {
+    const first = blockRow(slots, 1, cells(2));
+    const second = blockRow(slots, 2, cells(4));
+    const third = blockRow(slots, 3, cells(8));
+    expect(first.bounds.x).toBe(100 + metrics.regionPadding);
+    expect(first.bounds.y).toBe(metrics.regionLabelHeight + metrics.regionPadding);
+    // Facing the gap, the lower block's label goes under it, so its cells start higher up.
+    expect(second.bounds.y).toBe(blockFrameHeight + 40 + metrics.regionPadding);
+    expect(third.bounds.y).toBe(first.bounds.y);
+  });
+
+  it("labels the lower frame underneath only when the slots face a header", () => {
+    const row = blockRow(slots, 2, cells(2));
+    const bottom = row.bounds.y + row.bounds.height;
+    expect(blockFrame(slots, 2, "block 2", row).label.at.y).toBeGreaterThan(bottom);
+    expect(blockFrame({ ...slots, facing: false }, 2, "block 2", row).label.at.y).toBeLessThan(
+      row.bounds.y,
+    );
+    expect(blockFrame(slots, 1, "block 1", blockRow(slots, 1, cells(2))).key).toBe("block1");
+  });
+
+  it("keeps room for both slots at the largest capacity", () => {
+    expect(blockRoom(slots, 8)).toEqual({
+      x: 100,
+      y: 0,
+      width: 2 * metrics.regionPadding + 8 * metrics.cell,
+      height: 2 * blockFrameHeight + 40,
+    });
+  });
+
+  it("lands pointers on the edge of a row that faces the gap", () => {
+    const upper = blockRow(slots, 1, cells(4));
+    const lower = blockRow(slots, 2, cells(4));
+    expect(blockEdge(upper, 1, 2)).toEqual({
+      x: upper.bounds.x + 2 * metrics.cell,
+      y: upper.bounds.y + metrics.cell,
+      width: 0,
+      height: 0,
+    });
+    expect(blockEdge(lower, 2, 0)).toMatchObject({ x: lower.bounds.x, y: lower.bounds.y });
   });
 });
