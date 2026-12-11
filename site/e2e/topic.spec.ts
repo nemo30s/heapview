@@ -1,4 +1,5 @@
 import { expect, type Page, test } from "@playwright/test";
+import { topics } from "./topics";
 
 // The player appears once its WebAssembly has run, and only then do its keys reach a handler.
 async function open(page: Page, path: string) {
@@ -23,14 +24,16 @@ async function measureCode(page: Page) {
   await page.evaluate(() => window.scrollTo(0, 0));
 }
 
-for (const topic of ["vector", "hash-set"]) {
+for (const path of topics) {
+  // Topic ids are unique across sections (content/topics.test.ts), so they name the baselines.
+  const id = path.split("/")[1];
   for (const scheme of ["light", "dark"] as const) {
-    test(`/ds/${topic}/ looks the same in the ${scheme} theme`, async ({ page }) => {
+    test(`/${path} looks the same in the ${scheme} theme`, async ({ page }) => {
       await page.emulateMedia({ colorScheme: scheme, reducedMotion: "reduce" });
       await page.setViewportSize({ width: 1280, height: 900 });
-      await open(page, `ds/${topic}/?step=10`);
+      await open(page, `${path}?step=10`);
       await measureCode(page);
-      await expect(page).toHaveScreenshot(`${topic}-${scheme}.png`, { fullPage: true });
+      await expect(page).toHaveScreenshot(`${id}-${scheme}.png`, { fullPage: true });
     });
   }
 }

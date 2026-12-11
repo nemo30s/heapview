@@ -115,7 +115,8 @@ e2e() {
   playwright "" '
     status=0
     pnpm --filter @heapview/site build >/dev/null
-    CI=1 pnpm --filter @heapview/site test:e2e $e2e_args ${update:+--update-snapshots} || status=$?
+    # eval keeps the quoting of HV_E2E_ARGS, such as --grep "looks the same".
+    eval "CI=1 pnpm --filter @heapview/site test:e2e $e2e_args ${update:+--update-snapshots}" || status=$?
     [ -z "$update" ] || cp -r site/e2e/*-snapshots /repo/site/e2e/
     exit $status'
 }

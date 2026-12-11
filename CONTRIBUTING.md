@@ -72,7 +72,9 @@ request and say what changed in the picture.
 ## Adding a topic
 
 A topic is one folder, `content/<section>/<id>/`, where `<section>` is the URL segment of its
-category (`ds`, `algo`, ...). It holds:
+category (`ds`, `algo`, ...). [ADR 0004](docs/adr/0004-topic-anatomy.md) lists every part and
+registration, which `content/topics.test.ts` checks; start from the nearest topic of the same family.
+It holds:
 
 - `topic.yaml`: metadata, validated at build time by `site/src/lib/topic.ts`. Unknown keys fail the
   build, and complexity claims need a cppreference or standard source. `summary` is one plain
