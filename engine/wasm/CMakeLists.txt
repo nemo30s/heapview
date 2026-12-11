@@ -4,19 +4,19 @@ target_link_libraries(hv_examples PUBLIC hv::trace)
 
 # The C interface JavaScript calls. Built on every platform so native warnings and clang-tidy cover it.
 add_library(hv_wasm_api OBJECT api.cpp)
-target_link_libraries(hv_wasm_api PUBLIC hv_examples hv_vector hv_hash_set hv_ring_buffer)
+target_link_libraries(hv_wasm_api PUBLIC hv_examples hv_vector hv_hash_set hv_ring_buffer hv_array)
 
 if(EMSCRIPTEN)
     # An ES module plus its .wasm, copied into the site's static assets.
     add_executable(heapview $<TARGET_OBJECTS:hv_wasm_api>)
-    target_link_libraries(heapview PRIVATE hv_examples hv_vector hv_hash_set hv_ring_buffer)
+    target_link_libraries(heapview PRIVATE hv_examples hv_vector hv_hash_set hv_ring_buffer hv_array)
     set_target_properties(heapview PROPERTIES SUFFIX ".mjs")
     target_link_options(heapview PRIVATE
         -sMODULARIZE
         -sEXPORT_ES6
         -sENVIRONMENT=web,node
         -sALLOW_MEMORY_GROWTH
-        -sEXPORTED_FUNCTIONS=_hv_linear_search,_hv_vector_calls,_hv_hash_set_calls,_hv_ring_buffer_calls
+        -sEXPORTED_FUNCTIONS=_hv_linear_search,_hv_vector_calls,_hv_hash_set_calls,_hv_ring_buffer_calls,_hv_array_calls
         -sEXPORTED_RUNTIME_METHODS=ccall,UTF8ToString)
     set(site_wasm "${PROJECT_SOURCE_DIR}/site/public/wasm")
     add_custom_command(TARGET heapview POST_BUILD
