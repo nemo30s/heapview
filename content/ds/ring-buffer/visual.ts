@@ -12,7 +12,8 @@ import {
   type Tip,
 } from "@heapview/render";
 import type { TraceEvent } from "@heapview/trace";
-import type { Operation, TopicVisual } from "../../types";
+import { callsIn, int, operationsFrom, programOn } from "../../calls";
+import type { TopicVisual } from "../../types";
 
 /**
  * Draws the trace of content/ds/ring-buffer/examples/calls.cpp running the reader's program: a
@@ -28,12 +29,6 @@ export interface RingState {
   /** The cell of the oldest element. */
   readonly head: number;
   readonly size: number;
-}
-
-function int(event: TraceEvent, name: string): number {
-  const v = event.data[name];
-  if (typeof v !== "number") throw new TypeError(`${event.kind} event has no integer ${name}`);
-  return v;
 }
 
 /** Sizes the model computed for the reference platform, from the trace's first `call` event. */
@@ -197,21 +192,8 @@ export function memoryScene(events: readonly TraceEvent[], step: number): Scene 
   };
 }
 
-/** The calls a program makes, such as `push(3)`, as written; the parser in C++ checks them. */
-function callsIn(program: string): string[] {
-  return [...program.matchAll(/\.\s*(\w+)\s*\(\s*([^)]*?)\s*\)/g)].map((m) => `${m[1]}(${m[2]})`);
-}
-
 /** The constructor, then one operation per statement, from its `call` to the next. */
-export function operations(events: readonly TraceEvent[]): Operation[] {
-  const starts = events.flatMap((e, i) => {
-    if (e.kind !== "call") return [];
-    if (e.data["statement"] === undefined) return [{ name: "q", first: i + 1 }];
-    const argument = e.data["argument"];
-    return [{ name: `${String(e.data["function"])}(${argument ?? ""})`, first: i + 1 }];
-  });
-  return starts.map((s, j) => ({ ...s, last: (starts[j + 1]?.first ?? events.length + 1) - 1 }));
-}
+export const operations = operationsFrom("q");
 
 /** Whether the write `events[i]` takes the tail past the last cell, back to cell 0. */
 function wraps(events: readonly TraceEvent[], i: number): boolean {
@@ -265,11 +247,7 @@ export function caption(events: readonly TraceEvent[], i: number): string {
   }
 }
 
-const program = (calls: string) =>
-  calls
-    .split(" ")
-    .map((c) => `q.${c};`)
-    .join("\n");
+const program = programOn("q");
 
 /** What a program does, for captions and titles. */
 function summary(input: string): string {
