@@ -1,7 +1,8 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
+import { sections, topics } from "./topics";
 
-const pages = ["", "ds/", "ds/vector/", "ds/hash-set/", "tools/primitives/", "tools/trace/"];
+const pages = ["", ...sections, ...topics, "tools/primitives/", "tools/trace/"];
 
 for (const scheme of ["light", "dark"] as const) {
   test.describe(`${scheme} theme`, () => {
