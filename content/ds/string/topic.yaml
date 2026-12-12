@@ -1,0 +1,50 @@
+id: string
+title: String
+summary: Keeps text as chars side by side with a '\0' after them, inside the object itself while it is short and in one heap block once it outgrows that.
+category: data-structures
+cpp: { type: "std::string", header: "<string>" }
+complexity:
+  access: { avg: "O(1)", worst: "O(1)" }
+  push_back: { avg: "O(1) amortized", worst: "O(n)" }
+  pop_back: { avg: "O(1)", worst: "O(1)" }
+memory:
+  per_element: "1 B per char plus 1 B for '\\0': up to 15 chars inside the 32 B object, longer text in a heap block with spare capacity"
+  measured_on: "x86-64, libstdc++ 16"
+properties: { ordered: false, pointer_stable: false, contiguous: true }
+related: [vector, array]
+compare: []
+problems: []
+sources:
+  - title: "cppreference: std::basic_string"
+    url: https://en.cppreference.com/w/cpp/string/basic_string
+  - title: "cppreference: std::basic_string::push_back, amortized constant"
+    url: https://en.cppreference.com/w/cpp/string/basic_string/push_back
+  - title: "cppreference: std::basic_string::operator[], s[s.size()] is the null char"
+    url: https://en.cppreference.com/w/cpp/string/basic_string/operator_at
+  - title: "cppreference: std::basic_string::shrink_to_fit, a non-binding request"
+    url: https://en.cppreference.com/w/cpp/string/basic_string/shrink_to_fit
+  - title: "C++ draft standard: [basic.string]"
+    url: https://eel.is/c++draft/basic.string
+  - title: "libstdc++ 16.2 source: basic_string.h, _M_local_buf and _S_local_capacity"
+    url: https://github.com/gcc-mirror/gcc/blob/releases/gcc-16.2.0/libstdc%2B%2B-v3/include/bits/basic_string.h
+  - title: "libstdc++ 16.2 source: basic_string.tcc, _M_create, _M_mutate and reserve"
+    url: https://github.com/gcc-mirror/gcc/blob/releases/gcc-16.2.0/libstdc%2B%2B-v3/include/bits/basic_string.tcc
+reviewed: 2026-12-12
+glance:
+  chips: ["Access by index **O(1)**", "**Up to 15 chars** without allocating"]
+  for: "std::string"
+  speed:
+    label: push_back
+    value: O(1)
+    unit: amortized
+    text: Usually one write. When the chars do not fit, they move to a block at least twice as big, which costs O(n) once in a while.
+  memory:
+    label: Memory
+    value: 1 B
+    unit: per char
+    text: "Plus one '\\0' at the end. Up to 15 chars live inside the 32 B object; longer text needs a heap block."
+  order:
+    label: Order
+    value: As written
+    unit: by index
+    text: Char i is the i-th char of the text. push_back and pop_back work at the end.
