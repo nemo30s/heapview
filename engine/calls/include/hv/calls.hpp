@@ -1,10 +1,10 @@
 #pragma once
 
 /// @file
-/// The call editor's language: statements such as `s.insert(17);`, `a[2];` or `a[2] = 7;` on one
-/// container, checked against the calls a topic's model offers. Parsing runs nothing; each topic's
-/// runner calls its model for every parsed call, after announcing it with a `call` event so it is a
-/// step of its own.
+/// The call editor's language: statements such as `s.insert(17);`, `a[2];`, `a[2] = 7;` or
+/// `s.push_back('h');` on one container, checked against the calls a topic's model offers. Parsing
+/// runs nothing; each topic's runner calls its model for every parsed call, after announcing it
+/// with a `call` event so it is a step of its own.
 
 #include <cstddef>
 #include <cstdint>
@@ -30,6 +30,11 @@ struct span {
 /// reads element i, or `a[i] = v;`, which assigns it. Its argument is the index.
 inline constexpr std::string_view subscript = "operator[]";
 
+/// How an argument is written: a number such as -42, or a char such as 'h', whose value is its
+/// code. A char is one printable ASCII character in single quotes, or one of the escapes '\0',
+/// '\'' and '\\'.
+enum class literal : std::uint8_t { number, character };
+
 /// A call a topic's model offers, such as insert(key).
 struct method {
     std::string_view name;
@@ -45,6 +50,9 @@ struct method {
     std::int64_t value_min = 0;
     std::int64_t value_max = 0;
     std::int64_t value_sample = 0;
+    /// How the argument and the assigned value are written.
+    literal argument_is = literal::number;
+    literal value_is = literal::number;
 };
 
 /// One checked statement: a call the topic offers, with an argument in its range.
@@ -53,7 +61,12 @@ struct call {
     std::optional<std::int64_t> argument;
     std::optional<std::int64_t> value; ///< What a subscript assigns; empty when it only reads.
     span where;                        ///< The statement without its `;`.
+    literal argument_is = literal::number;
+    literal value_is = literal::number;
 };
+
+/// `n` as a program writes it: 42, or 'h' when it is a char's code.
+[[nodiscard]] std::string spelled(std::int64_t n, literal as);
 
 /// Why a program cannot run, and the text to underline.
 struct error {
@@ -72,7 +85,8 @@ inline constexpr std::size_t max_calls = 100;
 parse(std::string_view text, std::string_view object, std::span<const method> methods);
 
 /// Emits the `call` event that starts statement `index`: its function, argument, assigned value
-/// and text span.
+/// and text span. A number is recorded as one; a char as written, such as "'h'", for the page to
+/// show as it is.
 void announce(std::string_view object, const call& c, std::size_t index);
 
 /// `{"error":{"message":"…","from":0,"to":1}}`, what the C interface returns for an error.

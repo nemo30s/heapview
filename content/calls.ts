@@ -6,8 +6,12 @@ import type { Operation } from "./types";
  * example's runner announces the constructor as a `call`, then each statement as a `call` with its
  * `statement`, `function` and `argument`, followed by its work. A subscript, `a[2];` or
  * `a[2] = 7;`, is the function `operator[]` with the index as its argument and the assigned
- * `value`, and is named `[2]` or `[2] = 7`.
+ * `value`, and is named `[2]` or `[2] = 7`. A char argument or value is recorded as written, such
+ * as `'h'`, so a call is named `push_back('h')`.
  */
+
+/** A char literal such as `'h'`, `' '` or `'\''`, which may hold any of `)];=` and spaces. */
+const char = String.raw`'(?:\\.|[^'\\])*'`;
 
 /** The integer field `name` of an event; a trace without it is a bug in the model. */
 export function int(event: TraceEvent, name: string): number {
@@ -25,11 +29,11 @@ const subscript = (index: string, value: string | undefined) =>
  * checks them.
  */
 export function callsIn(program: string): string[] {
-  return [
-    ...program.matchAll(
-      /\.\s*(\w+)\s*\(\s*([^)]*?)\s*\)|\[\s*([^\]]*?)\s*\](?:\s*=\s*([^;\s]+))?/g,
-    ),
-  ].map((m) => (m[1] === undefined ? subscript(m[3] ?? "", m[4]) : `${m[1]}(${m[2]})`));
+  const call = String.raw`\.\s*(\w+)\s*\(\s*((?:${char}|[^)'])*?)\s*\)`;
+  const subscripted = String.raw`\[\s*([^\]]*?)\s*\](?:\s*=\s*(${char}|[^;\s]+))?`;
+  return [...program.matchAll(new RegExp(`${call}|${subscripted}`, "g"))].map((m) =>
+    m[1] === undefined ? subscript(m[3] ?? "", m[4]) : `${m[1]}(${m[2]})`,
+  );
 }
 
 /** The statement call whose work includes `events[i]`. */
@@ -62,12 +66,13 @@ export function operationsFrom(declared: string): (events: readonly TraceEvent[]
 
 /**
  * Writes calls such as `push(3) pop()`, or subscripts such as `[2]=7 [2]`, as a program on
- * `object`, one statement per line.
+ * `object`, one statement per line. Calls are split at spaces outside char literals, so
+ * `push_back(' ')` is one call.
  */
 export function programOn(object: string): (calls: string) => string {
   return (calls) =>
-    calls
-      .split(" ")
+    [...calls.matchAll(new RegExp(`(?:${char}|\\S)+`, "g"))]
+      .map((m) => m[0])
       .map((c) => (c.startsWith("[") ? `${object}${c.replace("=", " = ")};` : `${object}.${c};`))
       .join("\n");
 }
