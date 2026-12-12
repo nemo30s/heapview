@@ -124,7 +124,7 @@
           }
         },
         {
-          "description": "link names the block a pointer now leads to: the vector's new heap block, or the hash set node just linked into the list. Added with the hash set topic.",
+          "description": "link names the block a pointer now leads to: the vector's new heap block, the hash set node just linked into the list, or block 0, storage inside the object itself, such as a string's local buffer. Added with the hash set topic; block 0 added with the string topic.",
           "if": {
             "type": "object",
             "properties": {
@@ -141,9 +141,9 @@
                 "required": ["block"],
                 "properties": {
                   "block": {
-                    "description": "Identifies the block within the run, from 1.",
+                    "description": "Identifies the block within the run, from 1, or 0 for storage inside the object itself.",
                     "type": "integer",
-                    "minimum": 1
+                    "minimum": 0
                   }
                 }
               }
