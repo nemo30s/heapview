@@ -3,6 +3,7 @@
 #include <hv/trace.hpp>
 
 #include <algorithm>
+#include <array>
 #include <charconv>
 #include <cstddef>
 #include <cstdint>
@@ -136,12 +137,12 @@ private:
     std::size_t pos_ = 0;
 };
 
-std::string example(std::string_view object, const method& m) {
+std::string example(std::string_view name, const method& m) {
     if (m.name == subscript) {
-        return std::string{object} + "[" + spelled(m.sample, m.argument_is) + "]" +
+        return std::string{name} + "[" + spelled(m.sample, m.argument_is) + "]" +
                (m.value.empty() ? "" : " = " + spelled(m.value_sample, m.value_is)) + ";";
     }
-    return std::string{object} + "." + std::string{m.name} + "(" +
+    return std::string{name} + "." + std::string{m.name} + "(" +
            (m.argument.empty() ? "" : spelled(m.sample, m.argument_is)) + ");";
 }
 
@@ -155,11 +156,24 @@ std::string from_to(std::int64_t min, std::int64_t max, literal as) {
     return "from " + spelled(min, as) + " to " + spelled(max, as) + ".";
 }
 
-std::string names(std::string_view object, std::span<const method> methods) {
+// The objects' names joined as a list ends: "s", "s or sv", "a, b or c".
+std::string listed(std::span<const object> objects, std::string_view last) {
+    std::string list;
+    for (std::size_t i = 0; i < objects.size(); ++i) {
+        const bool closing = i + 1 == objects.size();
+        list += (i == 0    ? ""
+                 : closing ? " " + std::string{last} + " "
+                           : ", ") +
+                std::string{objects[i].name};
+    }
+    return list;
+}
+
+std::string names(std::string_view name, std::span<const method> methods) {
     std::string list;
     for (const method& m : methods) {
         list += (list.empty() ? "" : ", ") +
-                (m.name == subscript ? std::string{object} + "[i]" : std::string{m.name});
+                (m.name == subscript ? std::string{name} + "[i]" : std::string{m.name});
     }
     return list;
 }
@@ -213,12 +227,11 @@ std::optional<error> not_a_char(reader& r, const std::string& shown) {
 
 } // namespace
 
-std::expected<std::vector<call>, error> parse(std::string_view text, std::string_view object,
-                                              std::span<const method> methods) {
+std::expected<std::vector<call>, error> parse(std::string_view text,
+                                              std::span<const object> objects) {
     const auto fail = [](std::string message, span where) {
         return std::unexpected(error{.message = std::move(message), .where = where});
     };
-    const std::string obj{object};
     std::vector<call> calls;
     reader r{text};
     while (!r.at_end()) {
@@ -229,24 +242,31 @@ std::expected<std::vector<call>, error> parse(std::string_view text, std::string
         }
         const auto target = r.identifier();
         if (!target) {
-            return fail("Start each call with " + obj + ", as in " + example(object, methods[0]),
+            return fail("Start each call with " + listed(objects, "or") + ", as in " +
+                            example(objects.front().name, objects.front().methods.front()),
                         start);
         }
-        if (r.slice(*target) != object) {
-            return fail("There is no " + std::string{r.slice(*target)} +
-                            " here: the container is called " + obj + ".",
-                        *target);
+        const auto on = std::ranges::find(objects, r.slice(*target), &object::name);
+        if (on == objects.end()) {
+            return fail(
+                "There is no " + std::string{r.slice(*target)} + " here: " +
+                    (objects.size() == 1 ? "the container is called " : "the objects are ") +
+                    listed(objects, "and") + ".",
+                *target);
         }
+        const std::string_view self = on->name;
+        const std::span<const method> methods = on->methods;
+        const std::string obj{self};
         const auto indexed = std::ranges::find(methods, subscript, &method::name);
         if (r.accept('[')) {
             if (indexed == methods.end()) {
-                return fail(obj + " has no [ ] here. It has " + names(object, methods) + ".",
+                return fail(obj + " has no [ ] here. It has " + names(self, methods) + ".",
                             {.from = r.pos() - 1, .to = r.pos()});
             }
             const method& m = *indexed;
             const auto index = literal_at(r, m.argument_is);
             if (!index) {
-                return fail("Expected an index here, as in " + example(object, m), r.here());
+                return fail("Expected an index here, as in " + example(self, m), r.here());
             }
             const auto argument = value_of(r.slice(*index), m.argument_is, m.min, m.max);
             if (!argument) {
@@ -262,19 +282,18 @@ std::expected<std::vector<call>, error> parse(std::string_view text, std::string
             std::optional<std::int64_t> value;
             if (r.accept('=')) {
                 if (m.value.empty()) {
-                    return fail(obj +
-                                    "[i] can be read here but not assigned: " + example(object, m),
+                    return fail(obj + "[i] can be read here but not assigned: " + example(self, m),
                                 {.from = r.pos() - 1, .to = r.pos()});
                 }
                 const auto assigned = literal_at(r, m.value_is);
                 if (!assigned) {
                     if (m.value_is == literal::character) {
-                        if (auto e = not_a_char(r, example(object, m))) {
+                        if (auto e = not_a_char(r, example(self, m))) {
                             return std::unexpected(std::move(*e));
                         }
                     }
                     return fail("Expected a " + std::string{noun(m.value_is)} + " after =, as in " +
-                                    example(object, m),
+                                    example(self, m),
                                 r.here());
                 }
                 value = value_of(r.slice(*assigned), m.value_is, m.value_min, m.value_max);
@@ -293,13 +312,14 @@ std::expected<std::vector<call>, error> parse(std::string_view text, std::string
                              .value = value,
                              .where = where,
                              .argument_is = m.argument_is,
-                             .value_is = m.value_is});
+                             .value_is = m.value_is,
+                             .object = self});
             continue;
         }
         if (!r.accept('.')) {
             return fail(std::string{indexed == methods.end() ? "Expected a . after "
                                                              : "Expected . or [ after "} +
-                            obj + ", as in " + example(object, methods[0]),
+                            obj + ", as in " + example(self, methods[0]),
                         r.here());
         }
         const auto name = r.identifier();
@@ -309,12 +329,12 @@ std::expected<std::vector<call>, error> parse(std::string_view text, std::string
         const auto m = std::ranges::find(methods, r.slice(*name), &method::name);
         if (m == methods.end()) {
             return fail(obj + "." + std::string{r.slice(*name)} +
-                            " is not a call this model has. It has " + names(object, methods) + ".",
+                            " is not a call this model has. It has " + names(self, methods) + ".",
                         *name);
         }
         if (!r.accept('(')) {
             return fail("Expected ( after " + obj + "." + std::string{m->name} + ", as in " +
-                            example(object, *m),
+                            example(self, *m),
                         r.here());
         }
         const span open = {.from = name->to, .to = r.pos()};
@@ -324,8 +344,7 @@ std::expected<std::vector<call>, error> parse(std::string_view text, std::string
         std::optional<std::int64_t> argument;
         if (token) {
             if (m->argument.empty()) {
-                return fail(std::string{m->name} + " takes nothing: " + example(object, *m),
-                            *token);
+                return fail(std::string{m->name} + " takes nothing: " + example(self, *m), *token);
             }
             argument = value_of(r.slice(*token), as, m->min, m->max);
             if (!argument) {
@@ -334,20 +353,20 @@ std::expected<std::vector<call>, error> parse(std::string_view text, std::string
                             *token);
             }
         } else if (as == literal::character && !r.sees(')')) {
-            if (auto e = not_a_char(r, example(object, *m))) {
+            if (auto e = not_a_char(r, example(self, *m))) {
                 return std::unexpected(std::move(*e));
             }
         }
         if (!r.accept(')')) {
             return fail(token ? "Expected ) after the " + std::string{noun(as)} + "."
                               : "Expected a " + std::string{noun(as)} + " or ) here, as in " +
-                                    example(object, *m),
+                                    example(self, *m),
                         r.here());
         }
         const span where = {.from = target->from, .to = r.pos()};
         if (!m->argument.empty() && !argument) {
             return fail(std::string{m->name} + " needs " + std::string{m->argument} + ", as in " +
-                            example(object, *m),
+                            example(self, *m),
                         {.from = open.from, .to = where.to});
         }
         if (!r.accept(';')) {
@@ -357,9 +376,16 @@ std::expected<std::vector<call>, error> parse(std::string_view text, std::string
                          .argument = argument,
                          .value = std::nullopt,
                          .where = where,
-                         .argument_is = m->argument_is});
+                         .argument_is = m->argument_is,
+                         .object = self});
     }
     return calls;
+}
+
+std::expected<std::vector<call>, error> parse(std::string_view text, std::string_view name,
+                                              std::span<const method> methods) {
+    const std::array one{object{.name = name, .methods = methods}};
+    return parse(text, one);
 }
 
 std::string spelled(std::int64_t n, literal as) {
@@ -378,14 +404,14 @@ std::string spelled(std::int64_t n, literal as) {
     }
 }
 
-void announce(std::string_view object, const call& c, std::size_t index) {
+void announce(std::string_view name, const call& c, std::size_t index) {
     const auto wide = [](std::size_t n) { return static_cast<std::int64_t>(n); };
     // A number as one, a char as written.
     const auto recorded = [](std::int64_t n, literal as) {
         return as == literal::number ? trace::value{n} : trace::value{spelled(n, as)};
     };
     const std::string function{c.name};
-    const std::string obj{object};
+    const std::string obj{name};
     // One line for every form, the line the editor highlights for a call.
     const auto here = std::source_location::current();
     if (c.argument && c.value) {

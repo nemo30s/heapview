@@ -26,14 +26,23 @@ const subscript = (index: string, value: string | undefined) =>
 
 /**
  * The calls a program makes, such as `push_back(3)` or `[2] = 7`, as written; the parser in C++
- * checks them.
+ * checks them. In a program on several objects, `qualified` names each call with its object, as
+ * `s.push_back(3)` or `sv[2]`.
  */
-export function callsIn(program: string): string[] {
+export function callsIn(program: string, qualified = false): string[] {
   const call = String.raw`\.\s*(\w+)\s*\(\s*((?:${char}|[^)'])*?)\s*\)`;
   const subscripted = String.raw`\[\s*([^\]]*?)\s*\](?:\s*=\s*(${char}|[^;\s]+))?`;
-  return [...program.matchAll(new RegExp(`${call}|${subscripted}`, "g"))].map((m) =>
-    m[1] === undefined ? subscript(m[3] ?? "", m[4]) : `${m[1]}(${m[2]})`,
-  );
+  const statement = new RegExp(String.raw`(\w+)\s*(?:${call}|${subscripted})`, "g");
+  return [...program.matchAll(statement)].map((m) => {
+    const name = m[2] === undefined ? subscript(m[4] ?? "", m[5]) : `${m[2]}(${m[3]})`;
+    return named(name, m[1], qualified);
+  });
+}
+
+/** A call's name, with its object in front when `qualified`: `s.push_back(3)`, `sv[2]`. */
+function named(call: string, object: unknown, qualified: boolean): string {
+  if (!qualified) return call;
+  return `${String(object)}${call.startsWith("[") ? "" : "."}${call}`;
 }
 
 /** The statement call whose work includes `events[i]`. */
@@ -45,20 +54,31 @@ export function statementOf(events: readonly TraceEvent[], i: number): TraceEven
 
 /**
  * The operations of a trace: the constructor, named `declared`, such as `s(5)`, then one operation
- * per statement, from its `call` to the next.
+ * per statement, from its `call` to the next. A program on several objects declares each, such as
+ * `["s", "sv"]`, one per constructor `call` in order, and names each statement with its object.
  */
-export function operationsFrom(declared: string): (events: readonly TraceEvent[]) => Operation[] {
+export function operationsFrom(
+  declared: string | readonly string[],
+): (events: readonly TraceEvent[]) => Operation[] {
+  const constructors = typeof declared === "string" ? [declared] : declared;
+  const qualified = typeof declared !== "string";
   return (events) => {
+    let built = 0;
     const starts = events.flatMap((e, i) => {
       if (e.kind !== "call") return [];
-      if (e.data["statement"] === undefined) return [{ name: declared, first: i + 1 }];
+      if (e.data["statement"] === undefined) {
+        const name = constructors[Math.min(built++, constructors.length - 1)] ?? "";
+        return [{ name, first: i + 1 }];
+      }
       const argument = e.data["argument"];
+      const object = e.data["object"];
       if (e.data["function"] === "operator[]") {
         const value = e.data["value"];
         const name = subscript(String(argument), value === undefined ? undefined : String(value));
-        return [{ name, first: i + 1 }];
+        return [{ name: named(name, object, qualified), first: i + 1 }];
       }
-      return [{ name: `${String(e.data["function"])}(${argument ?? ""})`, first: i + 1 }];
+      const name = `${String(e.data["function"])}(${argument ?? ""})`;
+      return [{ name: named(name, object, qualified), first: i + 1 }];
     });
     return starts.map((s, j) => ({ ...s, last: (starts[j + 1]?.first ?? events.length + 1) - 1 }));
   };
@@ -67,12 +87,17 @@ export function operationsFrom(declared: string): (events: readonly TraceEvent[]
 /**
  * Writes calls such as `push(3) pop()`, or subscripts such as `[2]=7 [2]`, as a program on
  * `object`, one statement per line. Calls are split at spaces outside char literals, so
- * `push_back(' ')` is one call.
+ * `push_back(' ')` is one call. With no `object`, each call names its own, as in
+ * `s.push_back('!') sv[0]`, for a program on several objects.
  */
-export function programOn(object: string): (calls: string) => string {
+export function programOn(object?: string): (calls: string) => string {
+  const statement = (c: string) => {
+    if (object === undefined) return /^\w+\[/.test(c) ? `${c.replace("=", " = ")};` : `${c};`;
+    return c.startsWith("[") ? `${object}${c.replace("=", " = ")};` : `${object}.${c};`;
+  };
   return (calls) =>
     [...calls.matchAll(new RegExp(`(?:${char}|\\S)+`, "g"))]
       .map((m) => m[0])
-      .map((c) => (c.startsWith("[") ? `${object}${c.replace("=", " = ")};` : `${object}.${c};`))
+      .map(statement)
       .join("\n");
 }
