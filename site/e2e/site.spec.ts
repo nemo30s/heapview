@@ -107,3 +107,20 @@ test("a preset runs its input and marks each growth on the timeline", async ({ p
   await expect(page.getByRole("button", { name: /^Jump to step \d+: grow$/ })).toHaveCount(4);
   await expect(page.getByRole("button", { name: /^Jump to step \d+: allocate$/ })).toHaveCount(1);
 });
+
+test("a preset that does not run puts its own program in the player, the error underlined", async ({
+  page,
+}) => {
+  await page.goto("ds/array/");
+  const program = page.getByRole("textbox", { name: "Your program" });
+  await expect(program).toContainText("a.fill(5);");
+  const past = page.getByRole("group", { name: "Presets" }).getByRole("button", {
+    name: "Past the end",
+  });
+  await past.click();
+  await expect(past).toHaveAttribute("aria-pressed", "true");
+  await expect(program).toContainText("a.at(8);");
+  await expect(program).not.toContainText("a.fill(5);");
+  await expect(page.locator(".player .hv-error")).toHaveText("a.at(8)");
+  await expect(page.getByRole("alert")).toContainText("a.at(8) throws std::out_of_range");
+});

@@ -42,8 +42,8 @@ function writeUrl() {
   history.replaceState(history.state, "", stateHref(window.location, params));
 }
 
-// A program that does not run keeps the last picture, with the error under the text; a page
-// opened on one runs the default program behind it.
+// A program that does not run keeps the last picture, with the error under its text in the editor,
+// even when a preset put it there; a page opened on one runs the default program behind it.
 function execute(program: string, atStep: number) {
   if (heapview === undefined || visual === undefined) return;
   input = program;
@@ -99,7 +99,7 @@ onMount(async () => {
       {#each visual?.presets ?? [] as p (p.input)}
         <button
           type="button"
-          aria-pressed={run?.input === p.input && input === p.input}
+          aria-pressed={input === p.input}
           disabled={heapview === undefined}
           onclick={() => execute(p.input, 0)}>{p.label}</button>
       {/each}
@@ -132,6 +132,7 @@ onMount(async () => {
       program={{
         declaration: v.declaration,
         text: ranOn,
+        input,
         running: (s) => runningCall(trace.events, s),
         call: v.call,
         error,

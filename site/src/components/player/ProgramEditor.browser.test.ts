@@ -42,6 +42,21 @@ describe("program editor", () => {
       .toHaveTextContent("v.pop is not a call this model has.");
   });
 
+  it("shows a program that did not run, such as a preset's, with the error underlined in it", async () => {
+    const { screen, onedit, marked } = await editor();
+    const preset = "v.push_back(1);\nv.at(4);";
+    await screen.rerender({
+      input: preset,
+      error: { message: "v.at(4) throws std::out_of_range.", at: { from: 16, to: 23 } },
+    });
+    const lines = () =>
+      [...screen.container.querySelectorAll(".cm-line")].map((line) => line.textContent);
+    await expect.poll(lines).toEqual(["std::vector<int> v;", "v.push_back(1);", "v.at(4);"]);
+    await expect.poll(() => marked("hv-error")).toBe("v.at(4)");
+    expect(marked("hv-current")).toBe("");
+    expect(onedit).not.toHaveBeenCalled();
+  });
+
   it("reports edits, hides the stale highlight, and runs on Ctrl or Cmd + Enter", async () => {
     const { screen, onedit, onrun, marked } = await editor();
     const box = screen.getByRole("textbox", { name: "Your program" });
