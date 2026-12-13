@@ -30,9 +30,14 @@ interface Props {
    * Without one the picture fits this scene.
    */
   camera?: { frame: { width: number; height: number }; view: Rect } | undefined;
+  /**
+   * A picture only to look at, such as a topic card's, hidden from screen readers and out of the
+   * tab order: it leaves out its title and its shapes' tips, which would only add bytes.
+   */
+  still?: boolean;
 }
 
-let { scene, title, camera }: Props = $props();
+let { scene, title, camera, still = false }: Props = $props();
 const id = $props.id();
 const margin = 4;
 const goal = $derived(camera?.view ?? sceneBounds(scene));
@@ -51,7 +56,7 @@ const card = $derived.by(() => {
 
 /** What a shape with a tip needs to show it on hover and on keyboard focus. */
 function tipProps(key: string, tip: Tip | undefined) {
-  if (tip === undefined) return {};
+  if (tip === undefined || still) return {};
   const show = () => (pointed = key);
   const hide = () => (pointed = pointed === key ? undefined : pointed);
   return {
@@ -125,15 +130,15 @@ $effect(() => {
 -->
 <svg
   bind:this={svg}
-  role={tipped ? "group" : "img"}
-  aria-labelledby="{id}-title"
+  role={still ? undefined : tipped ? "group" : "img"}
+  aria-labelledby={still ? undefined : `${id}-title`}
   viewBox={viewBox([view], margin)}
   width={size.width + 2 * margin}
   height={size.height + 2 * margin}
   style:--w={size.width + 2 * margin}
   style:background="radial-gradient(circle, {ink.grid} 1.1px, transparent 1.4px) 0 0 / 24px 24px"
 >
-  <title id="{id}-title">{title}</title>
+  {#if !still}<title id="{id}-title">{title}</title>{/if}
   <defs>
     <pattern id="{id}-hatch" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
       <line x1="0" y1="0" x2="0" y2="6" style:stroke={ink.muted} />

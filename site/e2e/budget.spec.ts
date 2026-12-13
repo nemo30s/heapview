@@ -23,11 +23,21 @@ import { expect, test } from "@playwright/test";
  * on 11 December 2026 for the array card on the home page, the fourth topic card: 8.1 KiB then.
  * The WebAssembly module went from 25 to 28 KiB on 12 December 2026 for the char literals in the
  * call parser and the string topic's runner: 25.2 KiB then.
+ *
+ * Index page HTML grows with its topic cards, so on 13 December 2026 its budget became a base plus
+ * an allowance per card on the page, and a new topic needs no raise. The cards' pictures had
+ * dropped their title and tips, which no one reads in a card, and the home page was then 5.4 KiB
+ * without its five cards and 7.8 KiB with them; each card added 0.2 to 0.7 KiB, 0.36 KiB on
+ * average. At about 70 topics that makes some 31 KiB, under the 41 KiB this allows; cards much
+ * heavier than these still fail.
  */
 const budget = {
-  index: { html: 9, css: 3, js: 24, font: 198 },
+  index: { html: 6, css: 3, js: 24, font: 198 },
   topic: { html: 18, css: 6, js: 184, font: 214, wasm: 28 },
 } as const satisfies Record<string, Partial<Record<Kind, number>>>;
+
+/** KiB of index page HTML allowed for each topic card on the page, its picture inline. */
+const perCard = 0.5;
 
 type Kind = "html" | "css" | "js" | "font" | "wasm";
 const kinds: Readonly<Record<string, Kind>> = {
@@ -80,7 +90,11 @@ for (const page of readerPages()) {
     await tab.goto(page === "" ? "" : `${page}/`);
     await tab.waitForLoadState("networkidle");
 
-    const limits: Partial<Record<string, number>> = budget[kind];
+    const cards = await tab.locator(".topic-card").count();
+    const limits: Partial<Record<string, number>> =
+      kind === "index"
+        ? { ...budget.index, html: budget.index.html + perCard * cards }
+        : budget.topic;
     const report = [...weigh(loaded)].map(([type, bytes]) => {
       const limit = limits[type];
       return {

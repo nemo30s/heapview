@@ -111,6 +111,17 @@ describe("tips", () => {
     await expect.poll(() => shown(screen.container)).toBeNull();
   });
 
+  it("leaves the title and the tips out of a still picture", async () => {
+    const screen = await render(Figure, { props: { scene, title: "two nodes", still: true } });
+    const svg = screen.container.querySelector("svg");
+    expect(svg?.querySelector("rect")).not.toBeNull();
+    expect(svg?.querySelector("title")).toBeNull();
+    expect(
+      svg?.querySelectorAll("[role], [tabindex], [aria-label], [aria-labelledby]"),
+    ).toHaveLength(0);
+    expect(svg?.getAttribute("role")).toBeNull();
+  });
+
   it.each(themes)("draws the byte strip in the $name theme", async ({ name, background }) => {
     document.documentElement.style.colorScheme = name;
     document.documentElement.style.background = background;
