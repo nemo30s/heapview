@@ -27,7 +27,7 @@ story:
   - title: at checks first
     text: >-
       `a.at(7)` compares 7 with the size 8 before reading. Past the end it throws
-      `std::out_of_range` instead. Type `a.at(8);` to see it.
+      `std::out_of_range` instead: the Past the end preset ends on `a.at(8)` to show it.
     code: "a.at(7);  // 7 < 8, then read"
     plays: at(7)
   - title: fill writes them all

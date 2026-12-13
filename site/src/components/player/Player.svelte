@@ -51,6 +51,8 @@ interface Props {
         readonly declaration: string;
         /** The statements that ran. */
         readonly text: string;
+        /** The statements in the editor, which a preset that did not run sets. */
+        readonly input?: string | undefined;
         readonly running: (step: number) => TextSpan | "declaration" | undefined;
         readonly call: string;
         readonly error?:
@@ -210,6 +212,7 @@ function onkeydown(e: KeyboardEvent) {
         <ProgramEditor
           declaration={playing.declaration}
           text={playing.text}
+          input={playing.input}
           running={playing.running(player.step)}
           error={playing.error}
           onedit={playing.onedit}

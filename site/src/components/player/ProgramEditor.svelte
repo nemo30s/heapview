@@ -12,6 +12,11 @@ interface Props {
   declaration: string;
   /** The statements the run ran, as the reader wrote them. */
   text: string;
+  /**
+   * The statements in the editor, when they are not the ones that ran: a preset that did not run
+   * puts its text here, so the error is underlined in it. Edits keep it in step through `onedit`.
+   */
+  input?: string | undefined;
   /** What runs at this step: a span of `text`, the declaration, or nothing. */
   running: TextSpan | "declaration" | undefined;
   /** Why the last Run failed, and where in the edited text, if it did. */
@@ -22,7 +27,7 @@ interface Props {
   onrun: (text: string) => void;
 }
 
-const { declaration, text, running, error, onedit, onrun }: Props = $props();
+const { declaration, text, input, running, error, onedit, onrun }: Props = $props();
 const uid = $props.id();
 let host: HTMLDivElement;
 let view = $state<EditorView>();
@@ -102,12 +107,22 @@ onMount(() => {
         EditorView.updateListener.of((update) => {
           if (!update.docChanged) return;
           edited = statements(update.view);
-          onedit(edited);
+          // Text the parent put in already matches its input; only the reader's edits are reported.
+          if (edited !== input) onedit(edited);
         }),
       ],
     }),
   });
   return () => view?.destroy();
+});
+
+// Text set from outside, such as a preset that did not run, replaces the statements; the reader's
+// own edits already match it.
+$effect(() => {
+  if (view === undefined || input === undefined) return;
+  const current = view.state.doc.sliceString(offset);
+  if (current === input) return;
+  view.dispatch({ changes: { from: offset, to: view.state.doc.length, insert: input } });
 });
 
 // The running call is marked only while the text is the text that ran; an edit hides it until

@@ -235,6 +235,7 @@ export const visual: TopicVisual = {
   presets: [
     { label: "Write, read, check", input: program("[0]=3 [1]=1 [2]=4 [7]=9 [2] at(7) fill(5)") },
     { label: "Both ends", input: program("fill(1) [3]=8 front() back() at(3)") },
+    { label: "Past the end", input: program("[0]=3 [1]=1 [7]=9 at(8)") },
   ],
   moment: (events, i) => {
     const e = events[i];
