@@ -133,6 +133,23 @@ TEST_CASE("growth past the local buffer follows _M_create: at least double the o
     }
 }
 
+TEST_CASE("text too long for the object starts in a heap block of exactly its size") {
+    const hv::trace::session s;
+    const hv::string model{"sixteen chars!!!"};
+    CHECK_FALSE(model.local());
+    CHECK(model.block_id() == 1);
+    CHECK(model.capacity() == 16);
+    CHECK(std::string_view{model.terminated().data(), 17} == "sixteen chars!!!\0"sv);
+    CHECK(kinds(s) == std::vector{"call"sv, "alloc"sv});
+    CHECK(s.events()[1].data == data{{"block", std::int64_t{1}},
+                                     {"capacity", std::int64_t{16}},
+                                     {"bytes", std::int64_t{17}}});
+#if defined(__GLIBCXX__)
+    const std::string real{"sixteen chars!!!"};
+    CHECK(same(model, real));
+#endif
+}
+
 TEST_CASE("the 16th char moves the chars out of the object into a heap block") {
     const hv::trace::session s;
     hv::string str{"abcdefghijklmno"};
@@ -192,7 +209,6 @@ TEST_CASE("the terminator can be read with [], and the model refuses what C++ le
     str.clear();
     str.clear();
     CHECK_THROWS_AS(str.pop_back(), std::out_of_range);
-    CHECK_THROWS_AS(hv::string{"sixteen chars!!!"}, std::length_error);
     CHECK(kinds(s) == std::vector{"call"sv, "visit"sv, "write"sv, "pop"sv});
     CHECK(s.events()[3].data ==
           data{{"block", std::int64_t{0}}, {"index", std::int64_t{0}}, {"count", std::int64_t{2}}});

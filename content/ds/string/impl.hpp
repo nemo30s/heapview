@@ -35,23 +35,26 @@ inline constexpr std::size_t string_local_capacity = 15;
 class string {
 public:
     /// `std::string s = "text";`, or `std::string s;` with no text: _M_construct points _M_p at
-    /// the local buffer, copies the chars there and writes the terminator after them. Text that
-    /// needs a heap block from the start is not modelled, and is refused.
+    /// the local buffer, copies the chars there and writes the terminator after them. Text longer
+    /// than the local buffer goes to a heap block of exactly its size, _M_create(size, 0): an
+    /// `alloc` after the call, holding the chars and the terminator.
     explicit string(std::string_view text = {}) {
-        if (text.size() > string_local_capacity) {
-            throw std::length_error("the model starts strings in the local buffer only");
-        }
-        std::ranges::copy(text, storage_.cells.begin());
-        size_ = text.size();
         trace::emit(trace::kind::call, {{"function", "string"},
                                         {"text", std::string{text}},
                                         {"object_bytes", wide(string_bytes)},
                                         {"local_capacity", wide(string_local_capacity)}});
+        if (text.size() > string_local_capacity) {
+            storage_ = allocate(text.size());
+        }
+        std::ranges::copy(text, storage_.cells.begin());
+        size_ = text.size();
     }
 
     [[nodiscard]] std::size_t size() const noexcept { return size_; }
     /// capacity(): _S_local_capacity while local, else _M_allocated_capacity.
     [[nodiscard]] std::size_t capacity() const noexcept { return storage_.cells.size() - 1; }
+    /// The block _M_p points at, as the trace numbers it: 0 for the buffer inside the object.
+    [[nodiscard]] std::int64_t block_id() const noexcept { return storage_.id; }
     /// _M_is_local(): whether _M_p points at the object's own buffer.
     [[nodiscard]] bool local() const noexcept { return storage_.id == local_id; }
     /// The chars and the terminator after them, c_str() up to and including its '\0'.
