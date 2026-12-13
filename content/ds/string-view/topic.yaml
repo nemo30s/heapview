@@ -1,0 +1,52 @@
+id: string-view
+title: String view and span
+summary: Lets you read chars that something else owns, such as a string, through a pointer and a length, without copying them.
+category: data-structures
+cpp: { type: "std::string_view", header: "<string_view>" }
+complexity:
+  access: { avg: "O(1)", worst: "O(1)" }
+  remove_prefix: { avg: "O(1)", worst: "O(1)" }
+  remove_suffix: { avg: "O(1)", worst: "O(1)" }
+memory:
+  per_element: "0 B per char: 16 B for the view, a length and a pointer, whatever its size; the chars belong to the string"
+  measured_on: "x86-64, libstdc++ 16"
+properties: { ordered: false, pointer_stable: false, contiguous: true }
+related: [string, vector, array]
+compare: []
+problems: []
+sources:
+  - title: "cppreference: std::basic_string_view"
+    url: https://en.cppreference.com/w/cpp/string/basic_string_view
+  - title: "cppreference: std::basic_string_view::remove_prefix, constant"
+    url: https://en.cppreference.com/w/cpp/string/basic_string_view/remove_prefix
+  - title: "cppreference: std::basic_string_view::remove_suffix, constant"
+    url: https://en.cppreference.com/w/cpp/string/basic_string_view/remove_suffix
+  - title: "cppreference: std::basic_string_view::operator[], constant, no check"
+    url: https://en.cppreference.com/w/cpp/string/basic_string_view/operator_at
+  - title: "cppreference: std::span, the same pointer and length over any contiguous elements"
+    url: https://en.cppreference.com/w/cpp/container/span
+  - title: "C++ draft standard: [string.view]"
+    url: https://eel.is/c++draft/string.view
+  - title: "C++ draft standard: [string.require], which calls invalidate pointers into a string"
+    url: https://eel.is/c++draft/string.require
+  - title: "libstdc++ 16.2 source: string_view, _M_len and _M_str"
+    url: https://github.com/gcc-mirror/gcc/blob/releases/gcc-16.2.0/libstdc%2B%2B-v3/include/std/string_view
+reviewed: 2026-12-13
+glance:
+  chips: ["Narrow and read **O(1)**", "**16 B**, copies no char"]
+  for: "std::string_view"
+  speed:
+    label: remove_prefix
+    value: O(1)
+    unit: always
+    text: Moves the pointer and shrinks the length. No char is copied, however long the view.
+  memory:
+    label: Memory
+    value: 16 B
+    unit: per view
+    text: A length and a pointer. The chars stay where their owner keeps them, so the view must not outlive them.
+  order:
+    label: Order
+    value: As owned
+    unit: by index
+    text: "sv[i] is the char at the pointer plus i, in the owner's order. The view has no `'\\0'` of its own."
