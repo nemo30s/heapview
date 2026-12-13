@@ -40,6 +40,15 @@ describe("calls", () => {
     ]);
   });
 
+  it("names each call with its object in a program on several objects", () => {
+    expect(callsIn("s.push_back('!');\nsv [ 0 ];\ns[1]='.';sv.remove_prefix(2);", true)).toEqual([
+      "s.push_back('!')",
+      "sv[0]",
+      "s[1] = '.'",
+      "sv.remove_prefix(2)",
+    ]);
+  });
+
   it("finds the statement whose work includes an event", () => {
     expect(statementOf(events, 0)).toBeUndefined();
     expect(statementOf(events, 2)).toBe(events[1]);
@@ -78,11 +87,35 @@ describe("calls", () => {
     ]);
   });
 
+  it("names the constructors and each statement's object on several objects", () => {
+    const both = [
+      event("call", { function: "string" }),
+      event("call", { function: "string_view" }),
+      event("call", { function: "remove_prefix", object: "sv", argument: 2, statement: 0 }),
+      event("call", {
+        function: "operator[]",
+        object: "s",
+        argument: 0,
+        value: "'J'",
+        statement: 1,
+      }),
+    ];
+    expect(operationsFrom(["s", "sv"])(both).map((o) => o.name)).toEqual([
+      "s",
+      "sv",
+      "sv.remove_prefix(2)",
+      "s[0] = 'J'",
+    ]);
+  });
+
   it("writes calls as a program, one statement per line", () => {
     expect(programOn("q")("push(3) pop()")).toBe("q.push(3);\nq.pop();");
     expect(programOn("a")("[2]=7 [2] fill(0)")).toBe("a[2] = 7;\na[2];\na.fill(0);");
     expect(programOn("s")("push_back(' ') [0]='=' pop_back()")).toBe(
       "s.push_back(' ');\ns[0] = '=';\ns.pop_back();",
+    );
+    expect(programOn()("sv.remove_prefix(2) s[0]='=' sv[1]")).toBe(
+      "sv.remove_prefix(2);\ns[0] = '=';\nsv[1];",
     );
   });
 });

@@ -277,3 +277,32 @@ TEST_CASE("an error becomes the JSON the C interface returns, quotes escaped") {
     CHECK(hv::calls::to_json({.message = R"(a "b" \ c)", .where = {.from = 2, .to = 5}}) ==
           R"({"error":{"message":"a \"b\" \\ c","from":2,"to":5}})");
 }
+
+TEST_CASE("a program may call several objects, each with its own calls") {
+    const std::array objects{hv::calls::object{.name = "s", .methods = chars},
+                             hv::calls::object{.name = "sv", .methods = read_only}};
+    const auto parsed = hv::calls::parse("s.push_back('h');\nsv[2];\ns[0] = 'J';", objects);
+    REQUIRE(parsed);
+    REQUIRE(parsed->size() == 3);
+    CHECK((*parsed)[0].object == "s");
+    CHECK((*parsed)[1].object == "sv");
+    CHECK((*parsed)[1].argument == 2);
+    CHECK((*parsed)[2].object == "s");
+    CHECK((*parsed)[2].value == 'J');
+    CHECK(hv::calls::parse("s.insert(1);", "s", methods)->front().object == "s");
+
+    // The error a program on both objects gives: its message and the text it underlines.
+    const auto error_on = [&](std::string_view text) {
+        const auto bad = hv::calls::parse(text, objects);
+        REQUIRE_FALSE(bad);
+        const span where = bad.error().where;
+        return std::pair<std::string, std::string>{
+            bad.error().message, std::string{text.substr(where.from, where.to - where.from)}};
+    };
+    CHECK(error_on("t[0];") == std::pair<std::string, std::string>{
+                                   "There is no t here: the objects are s and sv.", "t"});
+    CHECK(error_on("# sv[0];").first == "Start each call with s or sv, as in s.push_back('a');");
+    CHECK(error_on("sv.push_back('a');").first ==
+          "sv.push_back is not a call this model has. It has sv[i].");
+    CHECK(error_on("sv[0] = 'x';").first == "sv[i] can be read here but not assigned: sv[2];");
+}

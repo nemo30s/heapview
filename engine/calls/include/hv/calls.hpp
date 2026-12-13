@@ -2,7 +2,8 @@
 
 /// @file
 /// The call editor's language: statements such as `s.insert(17);`, `a[2];`, `a[2] = 7;` or
-/// `s.push_back('h');` on one container, checked against the calls a topic's model offers. Parsing
+/// `s.push_back('h');` on one container, or on a few objects such as a string and a view of it,
+/// checked against the calls a topic's model offers on each. Parsing
 /// runs nothing; each topic's runner calls its model for every parsed call, after announcing it
 /// with a `call` event so it is a step of its own.
 
@@ -55,6 +56,12 @@ struct method {
     literal value_is = literal::number;
 };
 
+/// An object a program may call, such as `s`, and the calls it offers.
+struct object {
+    std::string_view name;
+    std::span<const method> methods;
+};
+
 /// One checked statement: a call the topic offers, with an argument in its range.
 struct call {
     std::string_view name; ///< Points into the topic's method table.
@@ -63,6 +70,7 @@ struct call {
     span where;                        ///< The statement without its `;`.
     literal argument_is = literal::number;
     literal value_is = literal::number;
+    std::string_view object; ///< The object called, pointing into the topic's objects table.
 };
 
 /// `n` as a program writes it: 42, or 'h' when it is a char's code.
@@ -79,15 +87,19 @@ struct error {
 /// Calls one program may hold, so a run stays a size a reader can step through.
 inline constexpr std::size_t max_calls = 100;
 
-/// Parses `text` as calls on `object`, each one of `methods`. Whitespace and `//` comments may
-/// go anywhere between tokens; an empty program is valid and holds no calls.
-[[nodiscard]] std::expected<std::vector<call>, error>
-parse(std::string_view text, std::string_view object, std::span<const method> methods);
+/// Parses `text` as calls on any of `objects`, each one of that object's methods. Whitespace and
+/// `//` comments may go anywhere between tokens; an empty program is valid and holds no calls.
+[[nodiscard]] std::expected<std::vector<call>, error> parse(std::string_view text,
+                                                            std::span<const object> objects);
 
-/// Emits the `call` event that starts statement `index`: its function, argument, assigned value
-/// and text span. A number is recorded as one; a char as written, such as "'h'", for the page to
-/// show as it is.
-void announce(std::string_view object, const call& c, std::size_t index);
+/// Parses `text` as calls on the one container `name`, each one of `methods`.
+[[nodiscard]] std::expected<std::vector<call>, error>
+parse(std::string_view text, std::string_view name, std::span<const method> methods);
+
+/// Emits the `call` event that starts statement `index` on `name`: its function, argument,
+/// assigned value and text span. A number is recorded as one; a char as written, such as "'h'",
+/// for the page to show as it is.
+void announce(std::string_view name, const call& c, std::size_t index);
 
 /// `{"error":{"message":"…","from":0,"to":1}}`, what the C interface returns for an error.
 [[nodiscard]] std::string to_json(const error& e);
